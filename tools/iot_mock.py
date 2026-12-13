@@ -29,7 +29,8 @@ KG_DA_TO_PPM = 3.8
 class SensorConfig:
     field_capacity: float = 38.0      # % tarla kapasitesi (doygunluk üst sınırı)
     wilting_point: float = 8.0        # % solma noktası (alt sınır)
-    base_loss_per_hour: float = 0.45  # % / saat (E=1, T=20°C)
+    root_depth_m: float = 0.20        # etkin kök derinliği (m); 0.20 m -> 1 mm = %0.5
+    base_loss_per_hour: float = 0.45  # % / saat (20 cm referans kök bölgesinde, E=1, T=20°C)
     infiltration_tau_h: float = 1.5   # sızma zaman sabiti (saat)
     drainage_per_hour: float = 0.25   # FC üstü fazlanın saatlik drenaj oranı
     temp_mean: float = 22.0
@@ -42,13 +43,22 @@ class SensorConfig:
     p_uptake_per_hour: float = 0.02
     k_uptake_per_hour: float = 0.08
 
+    def __post_init__(self) -> None:
+        if isinstance(self.root_depth_m, bool) or not isinstance(self.root_depth_m, (int, float)):
+            raise TypeError(f"root_depth_m sayısal olmalı, gelen: {type(self.root_depth_m).__name__}")
+        self.root_depth_m = float(self.root_depth_m)
+        if not math.isfinite(self.root_depth_m) or self.root_depth_m <= 0:
+            raise ValueError(f"root_depth_m > 0 olmalı (gelen {self.root_depth_m})")
+
 
 class SoilSensorSimulator:
     def __init__(self, initial_moisture: float = 30.0,
                  npk: tuple = (40.0, 20.0, 150.0), ec: float = 1.2, ph: float = 6.5,
                  start: Optional[datetime] = None, config: Optional[SensorConfig] = None,
-                 seed: Optional[int] = None):
+                 seed: Optional[int] = None, root_depth_m: Optional[float] = None):
         self.cfg = config or SensorConfig()
+        if root_depth_m is not None:
+            self.set_root_depth(root_depth_m)
         self.rng = random.Random(seed)
         self.now = start or datetime(2026, 5, 1, 0, 0)
         self.moisture = float(initial_moisture)   # gerçek (gürültüsüz) nem
@@ -58,6 +68,14 @@ class SoilSensorSimulator:
         self.pending_mm = 0.0                     # henüz sızmamış sulama suyu
         self.total_irrigation_mm = 0.0
         self.total_drained_pct = 0.0
+
+    def set_root_depth(self, root_depth_m: float) -> None:
+        if isinstance(root_depth_m, bool) or not isinstance(root_depth_m, (int, float)):
+            raise TypeError(f"root_depth_m sayısal olmalı, gelen: {type(root_depth_m).__name__}")
+        val = float(root_depth_m)
+        if not math.isfinite(val) or val <= 0:
+            raise ValueError(f"root_depth_m > 0 olmalı (gelen {val})")
+        self.cfg.root_depth_m = val
 
     # ---- ortam fonksiyonları ----
     @staticmethod
@@ -95,9 +113,13 @@ class SoilSensorSimulator:
         dt = minutes / 60.0
         temp = self.temperature()
         evap = self.evaporation_index()
+        if c.root_depth_m <= 0:
+            raise ValueError("root_depth_m > 0 olmalı")
+        pct_per_mm = 1.0 / (10.0 * c.root_depth_m)
 
-        # buharlaşma / transpirasyon kaybı
-        loss = c.base_loss_per_hour * (0.1 + 0.9 * evap) * max(0.2, 1 + 0.04 * (temp - 20)) * dt
+        # buharlaşma / transpirasyon kaybı (20 cm referansından etkin kök derinliğine ölçeklenir)
+        loss_mm = (c.base_loss_per_hour / MM_TO_PCT) * (0.1 + 0.9 * evap) * max(0.2, 1 + 0.04 * (temp - 20)) * dt
+        loss = loss_mm * pct_per_mm
         # kayıp kuru toprakta azalır
         dryness = max(0.0, min(1.0, (self.moisture - c.wilting_point) / (c.field_capacity - c.wilting_point)))
         self.moisture -= loss * (0.4 + 0.6 * dryness)
@@ -106,7 +128,7 @@ class SoilSensorSimulator:
         if self.pending_mm > 0:
             infil_mm = self.pending_mm * (1 - math.exp(-dt / c.infiltration_tau_h))
             self.pending_mm -= infil_mm
-            self.moisture += infil_mm * MM_TO_PCT
+            self.moisture += infil_mm * pct_per_mm
             # yıkanma: sızan su EC'yi düşürür
             self.ec = max(0.2, self.ec - 0.01 * infil_mm)
 

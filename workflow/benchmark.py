@@ -15,7 +15,7 @@ gün gün paralel simüle eder ve karşılaştırır:
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
@@ -132,7 +132,11 @@ class FixedScheduleConfig:
         )
 
 
-def _commercial_kg_from_npk(npk_kg_da: Tuple[float, float, float], ph: float = 6.5) -> float:
+def _commercial_kg_from_npk(
+    npk_kg_da: Tuple[float, float, float],
+    ph: float = 6.5,
+    crop: Optional[str | Crop] = None,
+) -> float:
     """Saf (N, P2O5, K2O) değerinden eşdeğer toplam ticari gübre (kg/da) hesaplar."""
     n_need, p_need, k_need = npk_kg_da
     total = 0.0
@@ -145,7 +149,9 @@ def _commercial_kg_from_npk(npk_kg_da: Tuple[float, float, float], ph: float = 6
         total += k_need / calc.FERTILIZERS["Potasyum Sülfat (0-0-50)"][2]
     n_rest = n_need - n_sup
     if n_rest > 0:
-        src = "Amonyum Sülfat (21-0-0)" if ph > 7.5 else "Üre (46-0-0)"
+        src = calc.nitrogen_source_for_ph(crop, ph) if crop is not None else (
+            "Amonyum Sülfat (21-0-0)" if ph > 7.5 else "Üre (46-0-0)"
+        )
         total += n_rest / calc.FERTILIZERS[src][0]
     return round(total, 2)
 
@@ -567,14 +573,15 @@ def run_benchmark(
     init_npk = initial_npk if initial_npk is not None else (opt_n * 0.75, opt_p * 0.75, opt_k * 0.75)
 
     # İkiz simülatörler: aynı fizik parametreleri ve aynı rastgele tohum
-    sensor_cfg = SensorConfig(field_capacity=38.0, wilting_point=8.0)
+    root_depth_m = calc.root_depth(crop_obj, stage_obj.key)
+    sensor_cfg = SensorConfig(field_capacity=38.0, wilting_point=8.0, root_depth_m=root_depth_m)
     smart_sim = SoilSensorSimulator(
         initial_moisture=init_m, npk=init_npk, ec=initial_ec, ph=initial_ph,
         start=start_dt, config=sensor_cfg, seed=seed,
     )
     cal_sim = SoilSensorSimulator(
         initial_moisture=init_m, npk=init_npk, ec=initial_ec, ph=initial_ph,
-        start=start_dt, config=sensor_cfg, seed=seed,
+        start=start_dt, config=replace(sensor_cfg), seed=seed,
     )
 
     field_cfg = FieldConfig(
@@ -599,24 +606,14 @@ def run_benchmark(
     smart_moist_list: List[float] = []
     cal_moist_list: List[float] = []
 
-    cal_comm_per_app = _commercial_kg_from_npk(sched.fertilizer_npk_kg_da, initial_ph)
+    cal_comm_per_app = _commercial_kg_from_npk(sched.fertilizer_npk_kg_da, initial_ph, crop=crop_obj)
 
     for idx in range(days):
         cur_date = s_date + timedelta(days=idx)
         w_day = seq[idx]
         # Her iki simülatörün günlük sıcaklık ortalamasını senaryoyla eşitle
-        smart_sim.cfg = SensorConfig(
-            field_capacity=sensor_cfg.field_capacity,
-            wilting_point=sensor_cfg.wilting_point,
-            temp_mean=w_day.base_temp,
-            temp_amp=w_day.amp,
-        )
-        cal_sim.cfg = SensorConfig(
-            field_capacity=sensor_cfg.field_capacity,
-            wilting_point=sensor_cfg.wilting_point,
-            temp_mean=w_day.base_temp,
-            temp_amp=w_day.amp,
-        )
+        smart_sim.cfg = replace(smart_sim.cfg, temp_mean=w_day.base_temp, temp_amp=w_day.amp)
+        cal_sim.cfg = replace(cal_sim.cfg, temp_mean=w_day.base_temp, temp_amp=w_day.amp)
 
         # 1) Akıllı Ajan Günü (24 saat sensör okuması + karar + uygulama)
         pipe.weather = w_day.to_weather_service()

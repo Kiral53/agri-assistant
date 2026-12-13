@@ -164,6 +164,21 @@ class AgriPipeline:
         self.climate_agent = ClimateAgent(self.llm)
         self.sensor_agent = SensorAgent(self.llm)
         self.rag_agent = RAGAgent(self.vector_store, self.llm)
+        self._sync_simulator_root_depth()
+
+    def _sync_simulator_root_depth(self) -> None:
+        sim = getattr(self.sensor_source, "sim", None)
+        if isinstance(sim, SoilSensorSimulator):
+            sim.set_root_depth(calc.root_depth(self.config.crop_obj, self.config.stage_obj.key))
+
+    def set_llm(self, llm: Any = AUTO) -> Optional[Any]:
+        """Pipeline ve alt ajanların LLM örneğini çalışma zamanında günceller."""
+        resolved = get_llm() if _is_auto(llm) else llm
+        self.llm = resolved
+        self.climate_agent.llm = resolved
+        self.sensor_agent.llm = resolved
+        self.rag_agent.llm = resolved
+        return resolved
 
     @staticmethod
     def _default_store() -> Any:
@@ -306,6 +321,17 @@ class AgriPipeline:
                         )
                     summary_parts.append(f"sulama:{rec.status}")
                 else:
+                    self.cooldown.record_applied(
+                        crop=cfg.crop,
+                        action_type="sulama",
+                        applied_amount=ip.gross_mm,
+                        unit="mm (brüt)",
+                        sensor_snapshot=snap,
+                        ts=decision_ts,
+                        stage=stage.key,
+                        decision_status="auto",
+                        details=ip.to_dict(),
+                    )
                     summary_parts.append("sulama:otomatik")
 
         # 4b. Gübreleme Cooldown + HITL
@@ -356,6 +382,18 @@ class AgriPipeline:
                         )
                     summary_parts.append(f"gübre:{rec.status}")
                 else:
+                    total_prod = round(sum(fp.products_kg_da.values()), 2)
+                    self.cooldown.record_applied(
+                        crop=cfg.crop,
+                        action_type="gubreleme",
+                        applied_amount=total_prod,
+                        unit="kg/da",
+                        sensor_snapshot=snap,
+                        ts=decision_ts,
+                        stage=stage.key,
+                        decision_status="auto",
+                        details=fp.to_dict(),
+                    )
                     summary_parts.append("gübre:otomatik")
         elif st.fertilization is not None and st.fertilization.products_kg_da and postponed:
             summary_parts.append("gübre:ertelendi(yağış)")
@@ -658,7 +696,6 @@ class AgriPipeline:
     def _apply(self, st: PipelineState, stage: str, decision_ts: datetime) -> None:
         """Yalnızca bastırılmamış ve (HITL açıksa) onaylanmış/düzenlenmiş eylemleri sensör kaynağına uygular."""
         src = self.sensor_source
-        snap = SensorSnapshot.from_assessment(st.sensor) if st.sensor is not None else None
 
         # Sulama uygulama
         if st.irrigation and st.irrigation.irrigate:
@@ -672,18 +709,6 @@ class AgriPipeline:
                 else:
                     if hasattr(src, "apply_irrigation"):
                         src.apply_irrigation(st.irrigation.net_mm)
-                    if snap is not None:
-                        self.cooldown.record_applied(
-                            crop=self.config.crop,
-                            action_type="sulama",
-                            applied_amount=st.irrigation.gross_mm,
-                            unit="mm (brüt)",
-                            sensor_snapshot=snap,
-                            ts=decision_ts,
-                            stage=stage,
-                            decision_status="auto",
-                            details=st.irrigation.to_dict(),
-                        )
 
         # Gübreleme uygulama
         postponed = bool(st.climate and st.climate.postpone_fertilization)
@@ -699,18 +724,6 @@ class AgriPipeline:
                     if hasattr(src, "apply_fertilizer"):
                         nut = st.fertilization.nutrients_kg_da
                         src.apply_fertilizer(nut["N"], nut["P2O5"], nut["K2O"])
-                    if snap is not None:
-                        self.cooldown.record_applied(
-                            crop=self.config.crop,
-                            action_type="gubreleme",
-                            applied_amount=round(sum(st.fertilization.products_kg_da.values()), 2),
-                            unit="kg/da",
-                            sensor_snapshot=snap,
-                            ts=decision_ts,
-                            stage=stage,
-                            decision_status="auto",
-                            details=st.fertilization.to_dict(),
-                        )
 
     # ---- Asenkron (bekleyen) onay çözümleme ----
     def resolve_approval(
@@ -770,6 +783,7 @@ class AgriPipeline:
         apply_actions: bool = False,
         reference_time: Optional[datetime] = None,
     ) -> DailyReport:
+        self._sync_simulator_root_depth()
         eff_date, decision_ts = self._resolve_timestamps(report_date, reference_time)
         doy = eff_date.timetuple().tm_yday
         st = PipelineState()

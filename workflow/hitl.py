@@ -182,7 +182,7 @@ def compute_final_dose(
             prods_raw["Potasyum Sülfat (0-0-50)"] = k_need / calc.FERTILIZERS["Potasyum Sülfat (0-0-50)"][2]
         n_rest = n_need - n_sup
         if n_rest > 0:
-            n_src = "Amonyum Sülfat (21-0-0)" if proposal.sensor_snapshot.ph > 7.5 else "Üre (46-0-0)"
+            n_src = calc.nitrogen_source_for_ph(proposal.crop, proposal.sensor_snapshot.ph)
             prods_raw[n_src] = n_rest / calc.FERTILIZERS[n_src][0]
         prods = {k: round(v, 2) for k, v in prods_raw.items() if round(v, 2) > 0}
         nuts = {"N": round(max(n_need, n_sup), 2), "P2O5": round(p_need, 2), "K2O": round(k_need, 2)}
@@ -263,6 +263,16 @@ class HITLManager:
         decided_ts: Optional[datetime] = None,
     ) -> ApprovalRecord:
         active_handler = handler if handler is not None else self.handler
+        if active_handler is None:
+            existing = next(
+                (r for r in self.pending(crop=proposal.crop) if r.action_type == proposal.action_type),
+                None,
+            )
+            if existing is not None:
+                if existing.approval_id is not None:
+                    self._records[existing.approval_id] = existing
+                return existing
+
         if self.log_store is not None:
             app_id = self.log_store.log_approval_request(
                 crop=proposal.crop,

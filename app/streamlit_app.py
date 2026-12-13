@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import csv
+import html
 import io
 import json
 import sys
@@ -22,7 +23,8 @@ from app.controller import WEATHER_SCENARIOS, DashboardController
 from data.crops import CROPS, get_crop
 from workflow.benchmark import SCENARIO_PRESETS, FixedScheduleConfig
 from workflow.cooldown import CooldownConfig
-from workflow.report import STEP_TITLES
+from workflow.pipeline import AUTO
+from workflow.report import STEP_TITLES, StepRecord
 
 PROFILE_LABELS = {
     "degisken": "Değişken Yaz (Sıcak Hava Dalgası + Sağanak Yağış)",
@@ -38,13 +40,35 @@ STATUS_BADGES = {
 }
 
 
+def render_step_card_html(st_rec: StepRecord) -> str:
+    bg, fg, lbl = STATUS_BADGES.get(st_rec.status, ("#f3f4f6", "#374151", st_rec.status))
+    safe_bg = html.escape(str(bg), quote=True)
+    safe_fg = html.escape(str(fg), quote=True)
+    safe_title = html.escape(str(STEP_TITLES.get(st_rec.name, st_rec.name)), quote=True)
+    safe_lbl = html.escape(str(lbl), quote=True)
+    safe_detail = html.escape(str(st_rec.detail), quote=True)
+    return (
+        f'<div style="background:{safe_bg};color:{safe_fg};padding:10px 12px;border-radius:8px;'
+        f'border:1px solid {safe_fg}33;min-height:95px">'
+        f'<div style="font-weight:700;font-size:13px">{safe_title}</div>'
+        f'<div style="font-size:11px;margin:4px 0"><b>[{safe_lbl}]</b> • {st_rec.duration_ms:.0f} ms</div>'
+        f'<div style="font-size:11px;opacity:0.9">{safe_detail}</div>'
+        f'</div>'
+    )
+
+
 def _get_controller() -> DashboardController:
     if "agri_ctrl" not in st.session_state:
         reports_dir = ROOT / "reports"
-        ctrl = DashboardController(reports_dir=reports_dir)
-        # İlk açılışta hazır görünüm için bir günlük analiz ve karşılaştırma üret
-        ctrl.run_analysis(weather_mode="simulation", weather_scenario="sicak_dalga")
-        ctrl.run_schedule_comparison(days=21, climate_profile="degisken")
+        ctrl = DashboardController(reports_dir=reports_dir, llm=AUTO)
+        has_history = bool(
+            ctrl.log_store.recent_approvals(limit=1) or ctrl.log_store.recent_decisions(limit=1)
+        )
+        if not has_history:
+            # İlk açılışta hazır görünüm için bir günlük analiz üret
+            ctrl.run_analysis(weather_mode="simulation", weather_scenario="sicak_dalga")
+        if ctrl.last_benchmark is None:
+            ctrl.run_schedule_comparison(days=21, climate_profile="degisken")
         st.session_state["agri_ctrl"] = ctrl
     return st.session_state["agri_ctrl"]
 
@@ -222,6 +246,22 @@ def main() -> None:
             cooldown_config=new_cd,
         )
 
+        st.divider()
+        st.subheader("4. LLM Zenginleştirme")
+        want_llm = st.checkbox("LLM Zenginleştirme (Opsiyonel)", value=ctrl.llm_enabled)
+        if want_llm != ctrl.llm_enabled:
+            active = ctrl.set_llm_enabled(want_llm)
+            if want_llm and not active:
+                st.warning("LLM anahtarı veya paketi bulunamadı; kural tabanlı modda devam ediliyor.")
+        llm_stat = ctrl.llm_status()
+        if llm_stat["enabled"]:
+            st.caption(
+                f"LLM Durumu: **Aktif** (`{llm_stat['configured_provider']}` / `{llm_stat['model_hint'] or 'auto'}`)"
+            )
+        else:
+            key_note = "API anahtarı yok" if not llm_stat["has_api_key"] else "kapalı"
+            st.caption(f"LLM Durumu: **Kural Tabanlı** ({key_note})")
+
         if st.button("🚀 Analizi ve İş Akışını Çalıştır", type="primary", use_container_width=True):
             ctrl.run_analysis(
                 weather_mode=weather_mode,  # type: ignore[arg-type]
@@ -258,6 +298,8 @@ def main() -> None:
         if report is None:
             st.info("Henüz analiz çalıştırılmadı. Sol menüden **Analizi ve İş Akışını Çalıştır** butonuna basın.")
         else:
+            mode_label = "LLM + Kural Tabanlı" if report.llm_used else "Kural Tabanlı"
+            st.caption(f"Rapor Üretim Modu: **{mode_label}** (`llm_used={report.llm_used}`)")
             # Üst özet metrikleri
             k1, k2, k3, k4, k5 = st.columns(5)
             k1.metric("Ürün / Evre", report.crop_name, report.stage_name)
@@ -280,15 +322,7 @@ def main() -> None:
             st.subheader("⚙️ İş Akışı Adımları (Pipeline)")
             step_cols = st.columns(max(1, len(report.steps)))
             for col, st_rec in zip(step_cols, report.steps):
-                bg, fg, lbl = STATUS_BADGES.get(st_rec.status, ("#f3f4f6", "#374151", st_rec.status))
-                col.markdown(
-                    f'<div style="background:{bg};color:{fg};padding:10px 12px;border-radius:8px;border:1px solid {fg}33;min-height:95px">'
-                    f'<div style="font-weight:700;font-size:13px">{STEP_TITLES.get(st_rec.name, st_rec.name)}</div>'
-                    f'<div style="font-size:11px;margin:4px 0"><b>[{lbl}]</b> • {st_rec.duration_ms:.0f} ms</div>'
-                    f'<div style="font-size:11px;opacity:0.9">{st_rec.detail}</div>'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
+                col.markdown(render_step_card_html(st_rec), unsafe_allow_html=True)
 
             st.write("")
             # Önerilen Eylemler ve Uyarılar

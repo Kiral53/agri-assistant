@@ -207,8 +207,28 @@ class CooldownManager:
                 reason="Önceki uygulama kaydı yok; öneriye izin verildi.",
             )
 
-        elapsed = max(0.0, (when - prev.last_ts).total_seconds() / 3600.0)
+        raw_elapsed = (when - prev.last_ts).total_seconds() / 3600.0
         deltas = self._compute_deltas(action_type, prev.sensor_snapshot, current_sensor)
+
+        if raw_elapsed < 0:
+            return CooldownEvaluation(
+                crop=crop_key,
+                action_type=action_type,
+                suppressed=False,
+                status="expired",
+                cooldown_hours=cd_hours,
+                elapsed_hours=None,
+                remaining_hours=0.0,
+                reason=(
+                    f"Kayıtlı son '{action_type}' zaman damgası ({prev.last_ts.strftime('%Y-%m-%d %H:%M')}) "
+                    f"mevcut saatten ({when.strftime('%Y-%m-%d %H:%M')}) ileri olduğu için cooldown kilitlenmedi."
+                ),
+                last_applied_ts=prev.last_ts,
+                last_applied_amount=prev.applied_amount,
+                deltas=deltas,
+            )
+
+        elapsed = raw_elapsed
 
         if elapsed >= cd_hours:
             return CooldownEvaluation(

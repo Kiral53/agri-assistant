@@ -430,13 +430,20 @@ class FertilizerPlan:
         return asdict(self)
 
 
+def nitrogen_source_for_ph(crop: str | Crop, ph: float) -> str:
+    """Ürün ideal pH üst sınırına göre azot kaynağı seçer (yüksek pH'ta Amonyum Sülfat)."""
+    c = crop if isinstance(crop, Crop) else get_crop(crop)
+    ph_v = _num("ph", ph, 0, 14)
+    return "Amonyum Sülfat (21-0-0)" if ph_v > c.ph_range[1] else "Üre (46-0-0)"
+
+
 def fertilizer_plan(crop: str | Crop, stage: str, soil_n_ppm: float, soil_p_ppm: float,
                     soil_k_ppm: float, ec_ds_m: float, ph: float, area_da: float = 1.0,
                     splits: int = 1) -> FertilizerPlan:
     """Evre NPK ihtiyacını toprak analizi, EC ve pH'a göre düzeltip ticari gübreye çevirir.
 
     Sıra: P2O5 -> DAP (içerdiği N düşülür), K2O -> Potasyum Sülfat, kalan N -> Üre
-    (pH > 7.5 ise asitleştirici etkisi için Amonyum Sülfat).
+    (pH ürün ideal üst sınırını aşıyorsa asitleştirici etkisi için Amonyum Sülfat).
     """
     c, s = _crop_stage(crop, stage)
     n_ppm, p_ppm, k_ppm = (_num("soil_n_ppm", soil_n_ppm, 0, 5000), _num("soil_p_ppm", soil_p_ppm, 0, 5000),
@@ -461,14 +468,6 @@ def fertilizer_plan(crop: str | Crop, stage: str, soil_n_ppm: float, soil_p_ppm:
         f["EC"] = 0.5
         warnings.append(f"Toprak EC {ec:.2f} dS/m sınıra yakın: doz %50 azaltıldı.")
 
-    lo, hi = c.ph_range
-    if ph_v < lo:
-        warnings.append(f"pH {ph_v:.2f} ideal aralığın ({lo}-{hi}) altında: kireçleme değerlendirilmeli, "
-                        "fosfor yarayışlılığı düşebilir.")
-    elif ph_v > hi:
-        warnings.append(f"pH {ph_v:.2f} ideal aralığın ({lo}-{hi}) üstünde: asidik karakterli azot kaynağı "
-                        "seçildi, mikro element eksikliği izlenmeli.")
-
     n_need = base_n * f["N"] * f["EC"]
     p_need = base_p * f["P2O5"] * f["EC"]
     k_need = base_k * f["K2O"] * f["EC"]
@@ -482,11 +481,24 @@ def fertilizer_plan(crop: str | Crop, stage: str, soil_n_ppm: float, soil_p_ppm:
     if k_need > 0:
         products["Potasyum Sülfat (0-0-50)"] = k_need / FERTILIZERS["Potasyum Sülfat (0-0-50)"][2]
     n_rest = n_need - n_supplied
+    selected_n_source: Optional[str] = None
     if n_rest > 0:
-        name = "Amonyum Sülfat (21-0-0)" if ph_v > 7.5 else "Üre (46-0-0)"
-        products[name] = n_rest / FERTILIZERS[name][0]
+        selected_n_source = nitrogen_source_for_ph(c, ph_v)
+        products[selected_n_source] = n_rest / FERTILIZERS[selected_n_source][0]
     elif n_supplied > n_need + 0.5:
         warnings.append(f"DAP ile {n_supplied - n_need:.1f} kg/da fazladan N veriliyor.")
+
+    lo, hi = c.ph_range
+    if ph_v < lo:
+        warnings.append(f"pH {ph_v:.2f} ideal aralığın ({lo}-{hi}) altında: kireçleme değerlendirilmeli, "
+                        "fosfor yarayışlılığı düşebilir.")
+    elif ph_v > hi:
+        if selected_n_source == "Amonyum Sülfat (21-0-0)":
+            warnings.append(f"pH {ph_v:.2f} ideal aralığın ({lo}-{hi}) üstünde: asidik karakterli azot kaynağı "
+                            "seçildi, mikro element eksikliği izlenmeli.")
+        else:
+            warnings.append(f"pH {ph_v:.2f} ideal aralığın ({lo}-{hi}) üstünde: yüksek pH nedeniyle mikro "
+                            "element eksikliği izlenmeli.")
 
     products = {k: round(v, 2) for k, v in products.items() if v > 0}
     nutrients = {"N": round(max(n_need, n_supplied), 2), "P2O5": round(p_need, 2), "K2O": round(k_need, 2)}

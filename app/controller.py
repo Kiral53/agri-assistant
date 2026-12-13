@@ -11,18 +11,22 @@ Arayüz (UI) bileşenlerinden bağımsız saf Python katmanıdır:
 from __future__ import annotations
 
 import logging
+import math
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
+from agents.llm import get_llm
 from data.crops import CROPS, Crop, get_crop
 from data.logger import DEFAULT_DB, LogStore
-from tools.iot_mock import SoilSensorSimulator
+from tools import calculator as calc
+from tools.iot_mock import SensorConfig, SoilSensorSimulator
 from tools.weather import MockWeatherProvider, WeatherService
 from workflow.benchmark import BenchmarkResult, FixedScheduleConfig, run_benchmark
 from workflow.cooldown import ActionType, CooldownConfig, CooldownManager, SensorSnapshot
 from workflow.hitl import ApprovalRecord, HITLManager, UserDecision
-from workflow.pipeline import AUTO, AgriPipeline, FieldConfig
+from workflow.pipeline import AUTO, AgriPipeline, FieldConfig, _is_auto
 from workflow.report import ActionItem, DailyReport
 
 logger = logging.getLogger(__name__)
@@ -71,7 +75,16 @@ class RecordingSensorSource:
         self.history: List[Dict[str, Any]] = []
 
     def get_readings(self) -> List[Dict[str, Any]]:
-        batch = list(self.sim.run(self.hours, self.step_minutes))
+        if self.hours <= 0:
+            if len(self.history) >= 6:
+                return list(self.history[-6:])
+            if self.history:
+                return list(self.history)
+            return [self.sim.read()]
+        total_min = self.hours * 60.0
+        n_steps = max(6, int(math.ceil(total_min / float(self.step_minutes))))
+        dt_min = total_min / n_steps
+        batch = [self.sim.step(dt_min) for _ in range(n_steps)]
         self.history.extend(batch)
         if len(self.history) > 240:
             self.history = self.history[-240:]
@@ -84,8 +97,15 @@ class RecordingSensorSource:
         self.sim.fertilize(n, p2o5, k2o)
 
 
-def _default_sim_for_crop(crop_key: str, start: datetime, seed: int = 7) -> SoilSensorSimulator:
+def _default_sim_for_crop(
+    crop_key: str,
+    start: datetime,
+    seed: int = 7,
+    stage: Optional[str] = None,
+) -> SoilSensorSimulator:
     c: Crop = get_crop(crop_key)
+    stage_key = stage or "ciceklenme"
+    root_d = calc.root_depth(c, stage_key)
     opt_n, opt_p, opt_k = c.npk_optimal_ppm
     # Başlangıçta hafif nem ve besin ihtiyacı oluşacak gerçekçi değerler
     init_m = 25.0 if c.key == "domates" else 18.5
@@ -95,8 +115,28 @@ def _default_sim_for_crop(crop_key: str, start: datetime, seed: int = 7) -> Soil
         ec=1.3 if c.key == "domates" else 1.8,
         ph=6.5 if c.key == "domates" else 7.1,
         start=start,
+        config=SensorConfig(root_depth_m=root_d),
         seed=seed,
     )
+
+
+def _latest_persisted_ts(log_store: LogStore) -> Optional[datetime]:
+    candidates: List[datetime] = []
+    queries = (
+        "SELECT MAX(last_ts) FROM action_state_memory",
+        "SELECT MAX(COALESCE(decided_ts, created_ts)) FROM approval_logs",
+        "SELECT MAX(ts) FROM decision_logs",
+        "SELECT MAX(ts) FROM sensor_logs",
+    )
+    for q in queries:
+        try:
+            row = log_store.conn.execute(q).fetchone()
+            val = row[0] if row else None
+            if val:
+                candidates.append(datetime.fromisoformat(str(val)))
+        except Exception:
+            continue
+    return max(candidates) if candidates else None
 
 
 class DashboardController:
@@ -111,12 +151,23 @@ class DashboardController:
         start_time: Optional[datetime] = None,
     ):
         self.log_store = LogStore(db_path)
-        self.current_time = start_time or datetime(2026, 7, 15, 8, 0)
+        default_start = datetime(2026, 7, 15, 8, 0)
+        if start_time is not None:
+            self.current_time = start_time
+        else:
+            latest_ts = _latest_persisted_ts(self.log_store)
+            self.current_time = latest_ts if (latest_ts is not None and latest_ts > default_start) else default_start
         self.config = FieldConfig(crop="domates", days_since_sowing=70, area_da=5.0, irrigation_efficiency=0.90)
         self.cooldown_config = CooldownConfig(irrigation_cooldown_hours=12.0, fertilization_cooldown_hours=72.0)
         self.require_approval = True
+        self._custom_llm = None if (_is_auto(llm) or llm is None) else llm
+        self._pending_time_sync = False
 
-        self.sim = _default_sim_for_crop(self.config.crop, self.current_time - timedelta(hours=6))
+        self.sim = _default_sim_for_crop(
+            self.config.crop,
+            self.current_time - timedelta(hours=6),
+            stage=self.config.stage_obj.key,
+        )
         self.sensor_source = RecordingSensorSource(self.sim, hours=6.0, step_minutes=60.0)
         self.cooldown = CooldownManager(config=self.cooldown_config, log_store=self.log_store)
         self.hitl = HITLManager(log_store=self.log_store, handler=None)
@@ -134,6 +185,47 @@ class DashboardController:
         )
         self.last_report: Optional[DailyReport] = None
         self.last_benchmark: Optional[BenchmarkResult] = None
+
+    @property
+    def llm_enabled(self) -> bool:
+        return self.pipeline.llm is not None
+
+    def llm_status(self) -> Dict[str, Any]:
+        provider = (os.getenv("LLM_PROVIDER", "auto") or "auto").strip().lower()
+        has_google = bool(os.getenv("GOOGLE_API_KEY"))
+        has_openai = bool(os.getenv("OPENAI_API_KEY"))
+        has_api_key = (
+            (has_google and provider in ("auto", "google", "gemini"))
+            or (has_openai and provider in ("auto", "openai"))
+            or (self._custom_llm is not None)
+        )
+        model_hint = os.getenv("LLM_MODEL") or (
+            "gemini-2.5-flash" if has_google else ("gpt-4o-mini" if has_openai else None)
+        )
+        return {
+            "enabled": self.llm_enabled,
+            "configured_provider": provider,
+            "has_api_key": has_api_key,
+            "has_google_key": has_google,
+            "has_openai_key": has_openai,
+            "model_hint": model_hint,
+            "last_report_used": bool(self.last_report.llm_used) if self.last_report is not None else False,
+        }
+
+    def set_llm_enabled(
+        self,
+        enabled: bool,
+        provider: Optional[str] = None,
+        model: Optional[str] = None,
+    ) -> bool:
+        if not enabled:
+            self.pipeline.set_llm(None)
+            return False
+        if provider is None and model is None and self._custom_llm is not None:
+            self.pipeline.set_llm(self._custom_llm)
+        else:
+            self.pipeline.set_llm(get_llm(provider=provider, model=model))
+        return self.llm_enabled
 
     # ---- Yapılandırma ve Sensör Kontrolü ----
     def configure(
@@ -169,15 +261,23 @@ class DashboardController:
 
         if reset_on_crop_change and new_cfg.crop != prev_crop:
             self.reset_simulator()
+        else:
+            self.sim.set_root_depth(calc.root_depth(new_cfg.crop_obj, new_cfg.stage_obj.key))
 
         self.pipeline.config = self.config
         self.pipeline.require_approval = self.require_approval
         return self.config
 
     def reset_simulator(self, seed: int = 7) -> None:
-        self.sim = _default_sim_for_crop(self.config.crop, self.current_time - timedelta(hours=6), seed=seed)
+        self.sim = _default_sim_for_crop(
+            self.config.crop,
+            self.current_time - timedelta(hours=6),
+            seed=seed,
+            stage=self.config.stage_obj.key,
+        )
         self.sensor_source = RecordingSensorSource(self.sim, hours=6.0, step_minutes=60.0)
         self.pipeline.sensor_source = self.sensor_source
+        self._pending_time_sync = False
 
     def override_sensor(
         self,
@@ -202,6 +302,7 @@ class DashboardController:
             self.sim.ec = max(0.0, float(ec_ds_m))
         if ph is not None:
             self.sim.ph = max(4.0, min(9.0, float(ph)))
+        self._pending_time_sync = False
         return self.current_sensor_state()
 
     def current_sensor_state(self) -> Dict[str, float]:
@@ -220,9 +321,18 @@ class DashboardController:
         if hours <= 0:
             raise ValueError("hours > 0 olmalı")
         if simulate_soil:
-            batch = list(self.sim.run(hours, 60.0))
+            n_steps = max(1, int(math.ceil(hours)))
+            dt_min = (hours * 60.0) / n_steps
+            batch = [self.sim.step(dt_min) for _ in range(n_steps)]
             self.sensor_source.history.extend(batch)
+            if len(self.sensor_source.history) > 240:
+                self.sensor_source.history = self.sensor_source.history[-240:]
+        else:
+            self.sim.now = self.sim.now + timedelta(hours=hours)
         self.current_time = self.current_time + timedelta(hours=hours)
+        if abs((self.current_time - self.sim.now).total_seconds()) < 1e-3:
+            self.sim.now = self.current_time
+        self._pending_time_sync = True
         return self.current_time
 
     # ---- İş Akışı Çalıştırma ----
@@ -236,14 +346,25 @@ class DashboardController:
         self.pipeline.weather = build_weather_service(weather_mode, weather_scenario, custom_weather)
         self.pipeline.config = self.config
         self.pipeline.require_approval = self.require_approval
+
+        delta_hours = (self.current_time - self.sim.now).total_seconds() / 3600.0
+        if delta_hours > 1e-6:
+            self.sensor_source.hours = delta_hours
+        elif self._pending_time_sync and len(self.sensor_source.history) >= 6:
+            self.sensor_source.hours = 0.0
+        else:
+            self.current_time = self.sim.now + timedelta(hours=1)
+            self.sensor_source.hours = 1.0
+        self._pending_time_sync = False
+
         report = self.pipeline.run(
             report_date=self.current_time.date(),
             apply_actions=apply_auto_actions,
             reference_time=self.current_time,
         )
+        if abs((self.current_time - self.sim.now).total_seconds()) < 1e-3:
+            self.sim.now = self.current_time
         self.last_report = report
-        # Ardışık çalıştırmaların zaman damgası ilerlesin
-        self.current_time = self.current_time + timedelta(hours=1)
         return report
 
     # ---- HITL Onay & Cooldown Yönetimi ----

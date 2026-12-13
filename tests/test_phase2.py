@@ -130,8 +130,8 @@ def rag_mod():
 def guide_dir(tmp_path):
     d = tmp_path / "data" / "guides"
     d.mkdir(parents=True)
-    for f in (ROOT / "data" / "guides").glob("*.md"):
-        shutil.copy(f, d / f.name)
+    for name in ("bugday_rehber.md", "domates_rehber.md"):
+        shutil.copy(ROOT / "data" / "guides" / name, d / name)
     return tmp_path / "data"
 
 

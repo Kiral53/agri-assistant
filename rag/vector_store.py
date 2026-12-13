@@ -314,17 +314,22 @@ class AgriVectorStore:
         return out
 
     def index(self, data_dir: Optional[str | Path] = None, include_crop_table: bool = True,
-              use_seed_if_empty: bool = True, prune: bool = True) -> IndexStats:
+              use_seed_if_empty: bool = True, prune: bool = True,
+              include_seed: Optional[bool] = None) -> IndexStats:
         """Korpusu indeksler. İdempotent: yalnızca yeni parçalar eklenir; prune=True ise
         korpustan çıkmış eski parçalar silinir."""
         data_dir = Path(data_dir) if data_dir else self.data_dir
-        docs, files = load_file_documents(data_dir) if data_dir.is_dir() else ([], 0)
-        used_seed = False
-        if not docs and use_seed_if_empty:
-            docs, used_seed = seed_documents(), True
-            logger.info("'%s' altında doküman bulunamadı; seed veri indeksleniyor.", data_dir)
+        file_docs, files = load_file_documents(data_dir) if data_dir.is_dir() else ([], 0)
+        want_seed = include_crop_table if include_seed is None else bool(include_seed)
+        seed_fallback = (not file_docs) and use_seed_if_empty
+        used_seed = want_seed or seed_fallback
+        docs = list(file_docs)
+        if used_seed:
+            docs.extend(seed_documents())
+            if seed_fallback and not want_seed:
+                logger.info("'%s' altında doküman bulunamadı; seed veri indeksleniyor.", data_dir)
         if include_crop_table:
-            docs = docs + crop_table_documents()
+            docs.extend(crop_table_documents())
 
         chunks = self.chunk(docs)
         unique = {c.metadata["chunk_id"]: c for c in chunks}
