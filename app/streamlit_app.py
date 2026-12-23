@@ -21,10 +21,26 @@ import streamlit as st
 
 from app.controller import WEATHER_SCENARIOS, DashboardController
 from data.crops import CROPS, get_crop
+from tools.weather import TURKEY_CITY_COORDS, load_project_env
 from workflow.benchmark import SCENARIO_PRESETS, FixedScheduleConfig
 from workflow.cooldown import CooldownConfig
 from workflow.pipeline import AUTO
-from workflow.report import STEP_TITLES, StepRecord
+from workflow.report import (
+    STEP_TITLES,
+    StepRecord,
+    format_action_display,
+    format_action_type,
+    format_approval_status,
+    format_cooldown_status,
+    format_decision_action,
+    format_level_label,
+    format_risk_code,
+    format_step_detail,
+    format_topic_label,
+    format_weather_source,
+)
+
+load_project_env()
 
 PROFILE_LABELS = {
     "degisken": "Değişken Yaz (Sıcak Hava Dalgası + Sağanak Yağış)",
@@ -39,6 +55,9 @@ STATUS_BADGES = {
     "error": ("#fee2e2", "#991b1b", "HATA"),
 }
 
+TAB_KEYS = ["dash", "hitl", "bench", "rep", "guide"]
+_CUSTOM_CITY_OPTION = "Diğer (Serbest Giriş)"
+
 
 def render_step_card_html(st_rec: StepRecord) -> str:
     bg, fg, lbl = STATUS_BADGES.get(st_rec.status, ("#f3f4f6", "#374151", st_rec.status))
@@ -46,7 +65,7 @@ def render_step_card_html(st_rec: StepRecord) -> str:
     safe_fg = html.escape(str(fg), quote=True)
     safe_title = html.escape(str(STEP_TITLES.get(st_rec.name, st_rec.name)), quote=True)
     safe_lbl = html.escape(str(lbl), quote=True)
-    safe_detail = html.escape(str(st_rec.detail), quote=True)
+    safe_detail = html.escape(format_step_detail(str(st_rec.detail)), quote=True)
     return (
         f'<div style="background:{safe_bg};color:{safe_fg};padding:10px 12px;border-radius:8px;'
         f'border:1px solid {safe_fg}33;min-height:95px">'
@@ -55,6 +74,144 @@ def render_step_card_html(st_rec: StepRecord) -> str:
         f'<div style="font-size:11px;opacity:0.9">{safe_detail}</div>'
         f'</div>'
     )
+
+
+def render_weather_strip_html(strip_data: Dict[str, Any]) -> str:
+    cards = strip_data.get("cards") or []
+    if not cards:
+        return ""
+    src_label = str(strip_data.get("source_label") or "Simüle (Mock)")
+    is_live = bool(strip_data.get("is_live"))
+    loc_label = str(strip_data.get("location_label") or "").strip()
+    badge_bg = "#dcfce7" if is_live else "#fef9c3"
+    badge_fg = "#166534" if is_live else "#854d0e"
+    safe_src = html.escape(f"Kaynak: {src_label}", quote=True)
+    title_text = (
+        f"🗓️ Önümüzdeki Günler — Hava Durumu Şeridi ({loc_label})"
+        if loc_label
+        else "🗓️ Önümüzdeki Günler — Hava Durumu Şeridi"
+    )
+    safe_title = html.escape(title_text, quote=True)
+
+    card_html_parts: List[str] = []
+    for c in cards:
+        day_lbl = html.escape(str(c.get("day_label", "")), quote=True)
+        date_lbl = html.escape(str(c.get("date_label", "")), quote=True)
+        icon = html.escape(str(c.get("icon", "🌤️")), quote=True)
+        note = html.escape(str(c.get("note", "")), quote=True)
+        tmin = float(c.get("temp_min_c", 0.0))
+        tmax = float(c.get("temp_max_c", 0.0))
+        rain = float(c.get("rain_mm", 0.0))
+        wind = float(c.get("wind_ms", 0.0))
+        card_html_parts.append(
+            '<div style="background:rgba(128,128,128,0.07);border:1px solid rgba(128,128,128,0.24);'
+            'border-radius:10px;padding:8px 10px;min-width:0;">'
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:4px;'
+            'font-size:12px;font-weight:700;">'
+            f'<span>{day_lbl} <span style="font-weight:400;opacity:0.78">• {date_lbl}</span></span>'
+            f'<span style="font-size:15px">{icon}</span>'
+            '</div>'
+            f'<div style="font-size:15px;font-weight:700;margin:4px 0 2px 0">{tmin:.0f}° / {tmax:.0f}°C</div>'
+            f'<div style="font-size:11px;opacity:0.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{note}</div>'
+            '<div style="font-size:11px;opacity:0.88;margin-top:4px;display:flex;justify-content:space-between;gap:6px;">'
+            f'<span>💧 {rain:.1f} mm</span><span>💨 {wind:.1f} m/s</span>'
+            '</div>'
+            '</div>'
+        )
+
+    return (
+        '<div style="border:1px solid rgba(128,128,128,0.22);border-radius:12px;padding:10px 12px;margin:4px 0 12px 0;">'
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">'
+        f'<span style="font-size:13px;font-weight:700;">{safe_title}</span>'
+        f'<span style="background:{badge_bg};color:{badge_fg};border:1px solid {badge_fg}33;'
+        f'padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;">{safe_src}</span>'
+        '</div>'
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;">'
+        + "".join(card_html_parts)
+        + '</div></div>'
+    )
+
+
+def _render_hitl_approval_form(ctrl: DashboardController, prop: Any, key_prefix: str = "active") -> None:
+    act_label = "💧 Sulama Önerisi" if prop.action_type == "sulama" else "🧪 Gübreleme Önerisi"
+    crop_disp = CROPS[prop.crop].name if prop.crop in CROPS else prop.crop
+    try:
+        stage_disp = CROPS[prop.crop].stage(prop.stage).name if prop.crop in CROPS and prop.stage else prop.stage
+    except KeyError:
+        stage_disp = prop.stage
+    created_str = prop.created_ts.strftime("%Y-%m-%d %H:%M") if hasattr(prop.created_ts, "strftime") else str(prop.created_ts)
+    with st.form(key=f"hitl_form_{key_prefix}_{prop.approval_id}"):
+        st.markdown(
+            f"#### #{prop.approval_id} — {act_label}: **{prop.proposed_amount:g} {prop.unit}** "
+            f"(`{crop_disp}` / `{stage_disp}` • {created_str})"
+        )
+        st.write(f"**Sistem Gerekçesi:** {prop.system_reason}")
+        sn = prop.sensor_snapshot
+        st.caption(
+            f"Öneri Anı Sensör Özeti: Nem `%{sn.moisture_pct}` | N `{sn.n_ppm}` | "
+            f"P `{sn.p_ppm}` | K `{sn.k_ppm}` mg/kg | EC `{sn.ec_ds_m}` dS/m | pH `{sn.ph}`"
+        )
+        sp_det = prop.proposed_details.get("split_application") if isinstance(prop.proposed_details, dict) else None
+        if prop.action_type == "sulama" and isinstance(sp_det, dict) and sp_det.get("capped"):
+            st.caption(
+                f"Bölünmüş sulama: bugünkü üst sınır **{sp_det.get('applied_gross_mm', prop.proposed_amount):.1f} mm brüt** "
+                f"(toplam ihtiyaç {sp_det.get('total_required_gross_mm', prop.proposed_amount)} mm, "
+                f"{sp_det.get('recommended_split_days', '?')} güne bölünmüş)."
+            )
+        if prop.action_type == "gubreleme" and prop.proposed_details.get("products_kg_da"):
+            st.caption(
+                "Önerilen Ürünler: "
+                + ", ".join(f"{k}: {v} kg/da" for k, v in prop.proposed_details["products_kg_da"].items())
+            )
+
+        f_c1, f_c2, f_c3 = st.columns([2, 2, 3])
+        with f_c1:
+            decision_choice = st.radio(
+                "Karar",
+                options=["approved", "modified", "rejected"],
+                format_func=lambda s: (
+                    "✅ Onayla" if s == "approved" else ("✏️ Doz Düzenle" if s == "modified" else "❌ Reddet")
+                ),
+                key=f"choice_{key_prefix}_{prop.approval_id}",
+            )
+        with f_c2:
+            mod_val = float(
+                st.number_input(
+                    f"Düzenlenen Miktar ({prop.unit})",
+                    min_value=0.1,
+                    max_value=500.0,
+                    value=max(0.5, float(prop.proposed_amount)),
+                    step=1.0,
+                    key=f"mod_{key_prefix}_{prop.approval_id}",
+                )
+            )
+        with f_c3:
+            reason_val = st.text_input(
+                "Karar Gerekçesi (SQLite'a kaydedilir)",
+                placeholder="Örn: Su kısıtı nedeniyle doz %30 azaltıldı / Uygun görüldü",
+                key=f"reason_{key_prefix}_{prop.approval_id}",
+            )
+
+        submitted = st.form_submit_button("💾 Kararı SQLite'a Kaydet ve Uygula", type="primary")
+        if submitted:
+            try:
+                decision_label_tr = format_approval_status(decision_choice)
+                resolved = ctrl.resolve_hitl(
+                    approval_id=prop.approval_id,  # type: ignore[arg-type]
+                    status=decision_choice,  # type: ignore[arg-type]
+                    modified_amount=mod_val if decision_choice == "modified" else None,
+                    reason=reason_val or f"Arayüz üzerinden '{decision_label_tr}' kararı verildi.",
+                    apply_actions=True,
+                )
+                resolved_tr = format_approval_status(resolved.status)
+                st.session_state["hitl_feedback"] = (
+                    "success",
+                    f"Onay #{resolved.approval_id} **{resolved_tr}** olarak kaydedildi "
+                    f"(Nihai doz: {resolved.effective_amount:g} {resolved.unit}).",
+                )
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Karar işlenemedi: {exc}")
 
 
 def _get_controller() -> DashboardController:
@@ -83,7 +240,187 @@ def _rows_to_csv(rows: List[Dict[str, Any]]) -> str:
     return buf.getvalue()
 
 
+def _render_how_to_use_tab() -> None:
+    st.subheader("❓ Nasıl Kullanılır? — Kullanım Kılavuzu")
+    st.markdown(
+        "Bu ekran, **Otonom Gübreleme ve Sulama Asistanı**'nın temel mantığını, kontrol panelindeki "
+        "ayarların anlamını, güvenlik sınırlarını ve karşılaştırma metriklerini kısaca özetler."
+    )
+
+    st.markdown("### 1. Uygulamanın Amacı")
+    st.info(
+        "Sistem; **İklim Ajanı**, **Toprak Sensörü Ajanı** ve **RAG Bilgi Tabanı Ajanı** ile "
+        "**FAO-56** tabanlı deterministik su/besin dengesi hesaplayıcısını birleştirir.\n\n"
+        "- **Deterministik Doz Güvenliği:** Sulama (`mm` / `m³`) ve gübre (`kg/da`) dozları yapay zekâ "
+        "tarafından tahmin edilmez; her zaman agronomi formülleriyle hesaplanır. LLM (açıksa) yalnızca "
+        "yorum ve özet metinlerini zenginleştirir.\n"
+        "- **İnsan Onaylı Güvenlik (HITL — Human-in-the-Loop):** Eylemler otomatik uygulanmadan önce "
+        "kullanıcı onayına sunulabilir; her onay, ret veya doz düzenleme kararı gerekçesiyle SQLite "
+        "veritabanına kaydedilir."
+    )
+
+    st.markdown("### 2. Kenar Çubuğu ve Giriş Alanları Ne İşe Yarar?")
+    g_col1, g_col2 = st.columns(2)
+    with g_col1:
+        st.markdown(
+            "- **Ürün ve Gelişim Evresi:** Domates veya Buğday seçilir. Evre, *Ekimden Geçen Gün* "
+            "sürgüsüyle otomatik belirlenir veya manuel seçilir; seçilen evre `Kc` bitki katsayısını ve "
+            "kök derinliğini günceller.\n"
+            "- **Tarla Alanı (da), Gübre Bölme ve Sulama Randımanı:** Toplam su hacmi (`m³`), gübre "
+            "uygulama bölme sayısı ve sulama sisteminin randımanı (Damla `%90`, Yağmurlama `%75`, "
+            "Salma `%60`) brüt doz hesabını belirler.\n"
+            "- **Şehir / Ülke Seçimi:** Popüler Türkiye tarım şehirlerinden hazır seçim yapabilir veya "
+            "*Diğer (Serbest Giriş)* ile istediğiniz şehir/ülkeyi yazabilirsiniz. Canlı modda "
+            "OpenWeatherMap Geocoding API (`/geo/1.0/direct`) veya yedek yerel şehir tablosu koordinatı "
+            "otomatik çözer; istenirse *Gelişmiş: Manuel enlem/boylam gir* alanından elle girilebilir."
+        )
+    with g_col2:
+        st.markdown(
+            "- **Canlı vs Simüle Hava Durumu:**\n"
+            "  - *Simülasyon Senaryosu:* Hazır iklim profilleri (Sıcak Hava Dalgası, Sağanak Yağış vb.) "
+            "veya özel değerlerle kontrollü test yapılır.\n"
+            "  - *Canlı Veri (OpenWeather + Yedek):* `.env` içindeki `OPENWEATHER_API_KEY` ile gerçek "
+            "hava durumu ve 5 günlük tahmin çeker. Anahtar eksikse veya HTTP/ağ hatası oluşursa "
+            "`Simüle (Mock)` veriye düşer ve gerçek sebebini ekranda uyarı olarak gösterir.\n"
+            "- **Kısmi Doldurma (`%80`) Modu:** Karşılaştırma simülasyonunda aktif edildiğinde akıllı ajan "
+            "sulamada toprağı hedef üst sınırın `%100`'ü yerine hedef aralığın `%80`'ine kadar doldurur. "
+            "Bu yaklaşım ani yağışlar için toprakta tampon boşluk bırakarak drenaj kaybını azaltmaya "
+            "yardımcı olur.\n"
+            "- **Toprak Sensörü Müdahalesi & Cooldown:** Sensör değerleriyle (nem, NPK, EC, pH) stres "
+            "testi yapabilir, bekleme sürelerini (Cooldown) ayarlayıp zamanı `+6/+24 Saat` ilerletebilirsiniz."
+        )
+
+    st.markdown("### 3. Eylem Planı, Uyarılar / Guardrail ve HITL Onay Akışı")
+    st.markdown(
+        "- **Bugünün Eylem Planı:** Günlük Analiz sekmesinde önerilen sulama/gübreleme miktarları, "
+        "önerilen saat aralığı, RAG kaynak atıfları (`[1]`, `[2]`) ve durum etiketleri yer alır.\n"
+        "- **Uyarılar ve Güvenlik Sınırları (Guardrail):**\n"
+        "  - **Tek Seferlik Üst Sınır ve Bölünmüş Uygulama:** Domates için tek seferde en fazla "
+        "**35 mm brüt** (buğdayda **40 mm brüt**) sulama uygulanır; daha yüksek ihtiyaç otomatik olarak "
+        "birden fazla güne bölünür. Yüksek saf besin dozları da tek seferlik üst sınırlara göre bölünür.\n"
+        "  - **EC / Tuzluluk ve Sensör Anomali Eşikleri:** Aşırı tuzluluk (`EC ≥ 5.0 dS/m` veya ürün üst "
+        "sınırının `1.5×` katı), fiziksel dışı nem (`<%5` veya `>%95`), uç sıcaklık (`<0 °C` veya "
+        "`>50 °C`), aşırı pH (`<3.5` veya `>9.5`) veya şüpheli veri kalitesi algılandığında güvenlik "
+        "kapısı devreye girer ve otomatik uygulama yerine uyarı / HITL onayı zorunlu tutulur.\n"
+        "  - **Yağışta Erteleme ve Cooldown:** 24 saatte `≥15 mm` şiddetli yağış bekleniyorsa azot "
+        "yıkanmasını önlemek için gübreleme ertelenir. Cooldown süresi dolmadan tekrar uygulama "
+        "bastırılır; ancak nem veya azot kritik eşikten fazla düşerse Cooldown otomatik kırılır.\n"
+        "- **Onayla / Doz Düzenle / Reddet Akışı:**\n"
+        "  1. Sol panelden **🚀 Analizi ve İş Akışını Çalıştır** butonuna basın.\n"
+        "  2. **✅ HITL Onay & Cooldown** sekmesine geçin.\n"
+        "  3. Bekleyen her öneri için **✅ Onayla**, **✏️ Doz Düzenle** veya **❌ Reddet** seçip "
+        "kısa bir gerekçe yazın ve **💾 Kararı SQLite'a Kaydet ve Uygula** butonuna tıklayın.\n"
+        "  4. Onaylanan/düzenlenen doz simülatöre işlenir, Cooldown hafızası güncellenir ve tüm izler "
+        "SQLite geçmiş tablolarına kaydedilir."
+    )
+
+    st.markdown("### 4. Benchmark Karşılaştırmasını Nasıl Okumalısınız?")
+    b_col1, b_col2 = st.columns(2)
+    with b_col1:
+        st.markdown(
+            "#### `Fark (Ajan - Takvim)` İşaret Kuralı\n"
+            "Karşılaştırma tablosundaki tüm farklar tek kurala uyar:\n\n"
+            "`Fark = Akıllı Ajan − Sabit Takvim`\n\n"
+            "- **Negatif (`-`) fark:** Ajan, sabit takvimden **daha az** değer üretmiştir "
+            "(örn. `-40 mm` su, `-3 kg/da` gübre, `-2 gün` kritik stres, `-1.5 puan` drenaj).\n"
+            "- **Pozitif (`+`) fark:** Ajan, sabit takvimden **daha fazla** değer üretmiştir "
+            "(örn. `+4 gün` hedef nemde kalma olumludur; kurak dönemde `+20 mm` su ise ajanın bitkiyi "
+            "stresten korumak için daha fazla su verdiğini dürüstçe gösterir).\n"
+            "- Her satırdaki **Yön / Yorum** sütunu sonucun olumlu mu olumsuz mu olduğunu açıkça belirtir."
+        )
+    with b_col2:
+        st.markdown(
+            "#### `mm/hedef gün` Verimlilik Metriği\n"
+            "Tablodaki **Hedef Nem Günü Başına Su (`mm/gün`)** metriği şu şekilde hesaplanır:\n\n"
+            "`Toplam Brüt Sulama Suyu (mm) ÷ Hedef Nem Aralığında Kalınan Gün`\n\n"
+            "- Bitkiyi ideal nem bandında tuttuğunuz **her 1 hedef gün** için ortalama kaç mm brüt su "
+            "harcandığını ölçer.\n"
+            "- **Daha düşük değer = daha yüksek su verimliliği.**\n"
+            "- Bu metrikte `Fark (Ajan - Takvim)` negatifse ajan, hedef nemde kalınan gün başına daha "
+            "az su harcayarak daha verimli çalışmış demektir. (Hedef aralıkta `0` gün kalan bir taraf "
+            "varsa sıfıra bölünme engellenir ve `-` gösterilir.)"
+        )
+
+
+def _render_api_key_floating_notice(ctrl: DashboardController) -> None:
+    """OpenWeatherMap veya LLM API anahtarı eksikse sağ altta sabit, kapatılabilir bildirim gösterir."""
+    if st.session_state.get("dismiss_api_key_notice", False):
+        return
+    status = ctrl.api_key_status()
+    if not status.get("any_missing"):
+        return
+
+    missing_items = status.get("missing") or []
+    items_html = "".join(
+        f'<li style="margin:3px 0;"><b>{html.escape(m["env_var"], quote=True)}</b> '
+        f'({html.escape(m["service"], quote=True)}): '
+        f'{html.escape(m["impact"], quote=True)}</li>'
+        for m in missing_items
+    )
+    notice_html = (
+        '<span class="agri-api-notice-marker"></span>'
+        '<div style="font-size:13px;font-weight:700;margin-bottom:4px;">⚠️ Eksik API Anahtarı</div>'
+        f'<ul style="margin:0 0 6px 0;padding-left:18px;font-size:12px;line-height:1.4;">{items_html}</ul>'
+        '<div style="font-size:11px;opacity:0.86;">'
+        'İlgili anahtarları proje kökündeki <code>.env</code> dosyasına ekleyebilirsiniz.'
+        '</div>'
+    )
+
+    used_key = True
+    try:
+        box = st.container(key="api_key_floating_notice")
+    except TypeError:
+        used_key = False
+        box = st.container(border=True)
+
+    selector = (
+        "div.st-key-api_key_floating_notice"
+        if used_key
+        else (
+            'div[data-testid="stVerticalBlockBorderWrapper"]'
+            ':has(> div > div[data-testid="stVerticalBlock"] > div .agri-api-notice-marker)'
+        )
+    )
+    st.markdown(
+        f"""
+        <style>
+        {selector} {{
+            position: fixed !important;
+            bottom: 16px !important;
+            right: 16px !important;
+            z-index: 9999 !important;
+            width: min(390px, calc(100vw - 32px)) !important;
+            background-color: var(--secondary-background-color, #1e2430) !important;
+            background-image: linear-gradient(rgba(245, 158, 11, 0.13), rgba(245, 158, 11, 0.13)) !important;
+            color: var(--text-color, inherit) !important;
+            border: 1px solid rgba(245, 158, 11, 0.55) !important;
+            border-left: 4px solid #f59e0b !important;
+            border-radius: 10px !important;
+            padding: 10px 12px !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24) !important;
+        }}
+        {selector} button {{
+            min-height: 28px !important;
+            padding: 2px 8px !important;
+            line-height: 1.1 !important;
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    with box:
+        n_col, close_col = st.columns([6, 1])
+        with n_col:
+            st.markdown(notice_html, unsafe_allow_html=True)
+        with close_col:
+            if st.button("×", key="close_api_key_notice_btn", help="Bu oturum için bildirimi kapat"):
+                st.session_state["dismiss_api_key_notice"] = True
+                st.rerun()
+
+
 def main() -> None:
+    load_project_env()
     st.set_page_config(
         page_title="Otonom Gübreleme ve Sulama Asistanı",
         page_icon="🌱",
@@ -158,16 +495,70 @@ def main() -> None:
         )
 
         st.divider()
-        st.subheader("2. Veri Kaynağı (Simülasyon / Canlı)")
+        st.subheader("2. Konum ve Veri Kaynağı")
         weather_mode = st.radio(
             "Hava Durumu Modu",
             options=["simulation", "live"],
             format_func=lambda m: "Simülasyon Senaryosu" if m == "simulation" else "Canlı Veri (OpenWeather + Yedek)",
         )
+        use_live = weather_mode == "live"
+
+        city_options = list(TURKEY_CITY_COORDS.keys()) + [_CUSTOM_CITY_OPTION]
+        default_city_idx = city_options.index(ctrl.city) if ctrl.city in TURKEY_CITY_COORDS else len(city_options) - 1
+        sel_city_opt = st.selectbox("Şehir Seçimi", options=city_options, index=default_city_idx)
+        if sel_city_opt == _CUSTOM_CITY_OPTION:
+            lc1, lc2 = st.columns([2, 1])
+            with lc1:
+                city_input = st.text_input(
+                    "Şehir",
+                    value="" if ctrl.city in TURKEY_CITY_COORDS else ctrl.city,
+                    placeholder="Örn: Bandırma, Berlin",
+                )
+            with lc2:
+                country_input = st.text_input(
+                    "Ülke",
+                    value=ctrl.country or "TR",
+                    placeholder="TR",
+                )
+        else:
+            city_input = sel_city_opt
+            country_input = "TR"
+
+        loc_info = ctrl.resolve_location(city_input or ctrl.city, country_input, use_live=use_live)
+        lat_val = float(loc_info["latitude"])
+        lon_val = float(loc_info["longitude"])
+        coord_src_map = {
+            "openweather_geo": "OpenWeather Geocoding",
+            "local_table": "Türkiye Şehir Tablosu",
+            "fallback_default": "Varsayılan/Mevcut Koordinat",
+        }
+        coord_src_label = coord_src_map.get(str(loc_info.get("source")), "Koordinat")
+
+        use_manual_coords = False
+        with st.expander("⚙️ Gelişmiş: Manuel enlem/boylam gir"):
+            use_manual_coords = st.checkbox("Manuel koordinat kullan", value=False)
+            c1, c2 = st.columns(2)
+            with c1:
+                manual_lat = float(
+                    st.number_input("Enlem", min_value=-90.0, max_value=90.0, value=float(lat_val), format="%.2f")
+                )
+            with c2:
+                manual_lon = float(
+                    st.number_input("Boylam", min_value=-180.0, max_value=180.0, value=float(lon_val), format="%.2f")
+                )
+            if use_manual_coords:
+                lat_val, lon_val = manual_lat, manual_lon
+                coord_src_label = "Manuel Koordinat"
+
+        st.caption(
+            f"📍 **{loc_info['city']}, {loc_info['country']}** • "
+            f"Koordinat: `{lat_val:.2f}, {lon_val:.2f}` ({coord_src_label})"
+        )
+        if not use_manual_coords and loc_info.get("warning"):
+            st.warning(loc_info["warning"])
 
         custom_weather = None
         sel_scenario = "sicak_dalga"
-        lat_val, lon_val = ctrl.config.latitude, ctrl.config.longitude
         if weather_mode == "simulation":
             scen_opts = list(WEATHER_SCENARIOS.keys()) + ["ozel"]
             scen_names = {k: v[0] for k, v in WEATHER_SCENARIOS.items()} | {"ozel": "Özel İklim Değerleri"}
@@ -181,11 +572,10 @@ def main() -> None:
                     "rain_mm": st.slider("3 Saatlik Yağış (mm)", 0.0, 10.0, 0.0, 0.5),
                 }
         else:
-            c1, c2 = st.columns(2)
-            with c1:
-                lat_val = float(st.number_input("Enlem", min_value=-90.0, max_value=90.0, value=float(ctrl.config.latitude), format="%.2f"))
-            with c2:
-                lon_val = float(st.number_input("Boylam", min_value=-180.0, max_value=180.0, value=float(ctrl.config.longitude), format="%.2f"))
+            if not ctrl.api_key_status()["has_openweather_key"]:
+                st.warning(
+                    "OPENWEATHER_API_KEY tanımlı değil; canlı mod yedek **Simüle (Mock)** veriye düşecektir."
+                )
 
         with st.expander("🧪 Toprak Sensörünü Manuel Müdahale / Sıfırla"):
             cur_s = ctrl.current_sensor_state()
@@ -244,6 +634,8 @@ def main() -> None:
             longitude=lon_val,
             require_approval=req_approval,
             cooldown_config=new_cd,
+            city=str(loc_info["city"]),
+            country=str(loc_info["country"]),
         )
 
         st.divider()
@@ -268,6 +660,7 @@ def main() -> None:
                 weather_scenario=sel_scenario,
                 custom_weather=custom_weather,
                 apply_auto_actions=True,
+                use_live=use_live,
             )
             st.rerun()
 
@@ -275,31 +668,89 @@ def main() -> None:
     # ANA PANEL
     # ------------------------------------------------------------------
     st.title("🌾 Agent ve RAG Tabanlı Otonom Gübreleme ve Sulama Asistanı")
-    pending_list = ctrl.pending_approvals()
+    active_pending, stale_pending = ctrl.split_pending_approvals()
     report = ctrl.last_report
 
-    if pending_list:
+    if active_pending:
         st.warning(
-            f"🔔 **{len(pending_list)} adet eylem önerisi onayınızı bekliyor!** "
+            f"🔔 **{len(active_pending)} adet aktif eylem önerisi onayınızı bekliyor!** "
             f"`HITL Onay & Cooldown` sekmesinden Onayla / Reddet / Doz Düzenle kararı verebilirsiniz."
         )
+    elif stale_pending:
+        st.info(
+            f"ℹ️ Geçmiş oturumlardan kalan **{len(stale_pending)} adet eski bekleyen onay** kaydı bulunuyor. "
+            f"`HITL Onay & Cooldown` sekmesinden inceleyebilir veya tek tıkla temizleyebilirsiniz."
+        )
 
-    tab_dash, tab_hitl, tab_bench, tab_rep = st.tabs([
-        "📊 Günlük Analiz & İş Akışı",
-        f"✅ HITL Onay & Cooldown ({len(pending_list)} Bekleyen)",
-        "📈 Sabit Takvim vs Akıllı Ajan Simülasyonu",
-        "📄 Günlük Rapor & Dışa Aktarım",
-    ])
+    if active_pending and stale_pending:
+        hitl_tab_lbl = f"✅ HITL Onay & Cooldown ({len(active_pending)} Aktif, {len(stale_pending)} Eski)"
+    elif active_pending:
+        hitl_tab_lbl = f"✅ HITL Onay & Cooldown ({len(active_pending)} Bekleyen)"
+    elif stale_pending:
+        hitl_tab_lbl = f"✅ HITL Onay & Cooldown ({len(stale_pending)} Eski)"
+    else:
+        hitl_tab_lbl = "✅ HITL Onay & Cooldown (0 Bekleyen)"
+
+    tab_labels = {
+        "dash": "📊 Günlük Analiz & İş Akışı",
+        "hitl": hitl_tab_lbl,
+        "bench": "📈 Sabit Takvim vs Akıllı Ajan Simülasyonu",
+        "rep": "📄 Günlük Rapor & Dışa Aktarım",
+        "guide": "❓ Nasıl Kullanılır?",
+    }
+
+    if st.session_state.get("active_tab") not in TAB_KEYS:
+        st.session_state["active_tab"] = "dash"
+
+    if hasattr(st, "segmented_control"):
+        if st.session_state.get("nav_tab_ctrl") not in TAB_KEYS:
+            st.session_state["nav_tab_ctrl"] = st.session_state["active_tab"]
+        selected_tab = st.segmented_control(
+            "Gezinme",
+            options=TAB_KEYS,
+            format_func=lambda k: tab_labels[k],
+            selection_mode="single",
+            key="nav_tab_ctrl",
+            label_visibility="collapsed",
+        )
+        if selected_tab in TAB_KEYS:
+            st.session_state["active_tab"] = selected_tab
+    else:
+        st.radio(
+            "Gezinme",
+            options=TAB_KEYS,
+            format_func=lambda k: tab_labels[k],
+            horizontal=True,
+            key="active_tab",
+            label_visibility="collapsed",
+        )
+
+    active_tab = st.session_state["active_tab"]
 
     # ==================================================================
     # SEKME 1: GÜNLÜK ANALİZ & İŞ AKIŞI
     # ==================================================================
-    with tab_dash:
+    if active_tab == "dash":
+        weather_strip = ctrl.get_weather_strip(
+            weather_mode=weather_mode,  # type: ignore[arg-type]
+            weather_scenario=sel_scenario,
+            custom_weather=custom_weather,
+            days=5,
+        )
+        strip_html = render_weather_strip_html(weather_strip)
+        if strip_html:
+            st.markdown(strip_html, unsafe_allow_html=True)
+        if weather_mode == "live" and not weather_strip.get("is_live") and weather_strip.get("fallback_reason"):
+            st.warning(
+                f"⚠️ **Canlı hava durumu alınamadı, Simüle (Mock) veriye düşüldü.** "
+                f"Sebep: {weather_strip['fallback_reason']}"
+            )
+
         if report is None:
             st.info("Henüz analiz çalıştırılmadı. Sol menüden **Analizi ve İş Akışını Çalıştır** butonuna basın.")
         else:
             mode_label = "LLM + Kural Tabanlı" if report.llm_used else "Kural Tabanlı"
-            st.caption(f"Rapor Üretim Modu: **{mode_label}** (`llm_used={report.llm_used}`)")
+            st.caption(f"Rapor Üretim Modu: **{mode_label}**")
             # Üst özet metrikleri
             k1, k2, k3, k4, k5 = st.columns(5)
             k1.metric("Ürün / Evre", report.crop_name, report.stage_name)
@@ -307,13 +758,22 @@ def main() -> None:
                 k2.metric(
                     "Toprak Nemi",
                     f"%{report.sensor.moisture_pct:.1f}",
-                    f"{report.sensor.moisture_trend_pct_per_day:+.1f} %/gün ({report.sensor.water_status})",
+                    f"{report.sensor.moisture_trend_pct_per_day:+.1f} %/gün ({format_level_label(report.sensor.water_status)})",
                 )
             if report.climate:
                 k3.metric("Referans ET0", f"{report.climate.et0_mm:.2f} mm/gün", f"Yağış: {report.climate.rain_forecast_mm:.1f} mm")
             if report.irrigation:
-                irr_lbl = f"{report.irrigation['gross_mm']:.1f} mm" if report.irrigation["irrigate"] else "Gerekmiyor"
-                k4.metric("FAO-56 Sulama", irr_lbl, f"Toplam: {report.irrigation['total_volume_m3']:.1f} m³")
+                ir = report.irrigation
+                sp = ir.get("split_application") if isinstance(ir, dict) else None
+                irr_lbl = f"{ir['gross_mm']:.1f} mm" if ir["irrigate"] else "Gerekmiyor"
+                if ir["irrigate"] and isinstance(sp, dict) and sp.get("capped"):
+                    irr_delta = (
+                        f"Bugün: {ir['total_volume_m3']:.1f} m³ "
+                        f"(Top. {sp.get('total_required_gross_mm', ir['gross_mm']):.1f} mm / {sp.get('recommended_split_days', '?')} gün)"
+                    )
+                else:
+                    irr_delta = f"Toplam: {ir['total_volume_m3']:.1f} m³"
+                k4.metric("FAO-56 Sulama", irr_lbl, irr_delta)
             if report.fertilization:
                 tot_f = sum(report.fertilization["products_kg_da"].values())
                 k5.metric("Gübre Önerisi", f"{tot_f:.1f} kg/da", f"{len(report.fertilization['products_kg_da'])} ticari ürün")
@@ -330,10 +790,16 @@ def main() -> None:
             with act_col:
                 st.subheader("📋 Bugünün Eylem Planı")
                 for a in report.actions:
-                    amt_txt = f" — **{a.amount:g} {a.unit}**" if a.amount is not None else ""
-                    status_tag = f" `[{a.approval_status}]`" if a.approval_status else ""
+                    disp = format_action_display(a, report)
+                    amt_txt = f" — **{disp['amount_text']}**" if disp["amount_text"] else ""
+                    status_tag = f" `[{disp['status_label']}]`" if disp["status_label"] else ""
                     cites = " " + "".join(f"[{c}]" for c in a.citations) if a.citations else ""
-                    st.markdown(f"- **{a.title}**{amt_txt}{status_tag}{cites}\n  - _{a.reason}_")
+                    lines = [f"- **{disp['title']}**{amt_txt}{status_tag}{cites}"]
+                    if disp["split_note"]:
+                        lines.append(f"  - _{disp['split_note']}_")
+                    if a.reason:
+                        lines.append(f"  - _{a.reason}_")
+                    st.markdown("\n".join(lines))
             with warn_col:
                 st.subheader("⚠️ Uyarılar ve Guardrail")
                 if report.warnings:
@@ -350,25 +816,40 @@ def main() -> None:
                 st.subheader("🌤️ İklim Ajanı Değerlendirmesi")
                 if report.climate:
                     c = report.climate
+                    src_label = format_weather_source(c.data_source, c.is_fallback_data)
+                    if ctrl.last_weather_mode == "live" and c.is_fallback_data and ctrl.last_weather_fallback_reason:
+                        st.warning(
+                            f"⚠️ Canlı modda yedek (Mock) veriye düşüldü — Sebep: {ctrl.last_weather_fallback_reason}"
+                        )
                     st.write(c.summary)
                     st.caption(
                         f"Sıcaklık: **{c.temp_min_c}..{c.temp_max_c} °C** | Nem: **%{c.humidity_mean}** | "
                         f"Rüzgar (2m): **{c.wind_2m_ms} m/s** | Efektif Yağış: **{c.effective_rain_mm} mm** | "
-                        f"Yöntem: _{c.et0_method}_ | Kaynak: `{c.data_source}`"
+                        f"Yöntem: _{c.et0_method}_ | Kaynak: `{src_label}`"
                     )
                     st.info(f"🕒 **Önerilen Sulama Zamanı:** {c.irrigation_timing}")
                     for rf in c.risks:
-                        st.error(f"**[{rf.code} - {rf.severity.upper()}]** {rf.message}")
+                        st.error(
+                            f"**[{format_risk_code(rf.code)} - {format_level_label(rf.severity)}]** {rf.message}"
+                        )
 
                 st.subheader("🧮 FAO-56 Deterministik Doz Hesabı")
                 if report.irrigation:
                     ir = report.irrigation
+                    sp = ir.get("split_application") if isinstance(ir, dict) else None
+                    split_line = ""
+                    if isinstance(sp, dict) and sp.get("capped"):
+                        split_line = (
+                            f"\n- **Bölünmüş Uygulama:** Tek seferlik üst sınır `{sp.get('applied_gross_mm', ir['gross_mm']):.1f} mm brüt` "
+                            f"(`{ir['total_volume_m3']} m³`); toplam ihtiyaç `{sp.get('total_required_gross_mm', ir['gross_mm'])} mm brüt`, "
+                            f"kalan `{sp.get('remaining_gross_mm', 0)} mm` (`{sp.get('recommended_split_days', '?')}` güne bölünmüş)"
+                        )
                     st.markdown(
                         f"- **Su Dengesi:** ETc `{ir['etc_mm']} mm` | TAW `{ir['taw_mm']} mm` | "
                         f"RAW `{ir['raw_mm']} mm` | Tahmini Tükenme `{ir['depletion_mm']} mm`\n"
                         f"- **Nem Projeksiyonu:** Tahmini `%{ir['predicted_moisture_pct']}` → Hedef `%{ir['target_moisture_pct']}`\n"
                         f"- **Sulama Dozu:** Net `{ir['net_mm']} mm`, Brüt `{ir['gross_mm']} mm`, "
-                        f"Toplam `{ir['total_volume_m3']} m³` ({report.area_da:g} da)"
+                        f"Toplam `{ir['total_volume_m3']} m³` ({report.area_da:g} da){split_line}"
                     )
                 if report.fertilization:
                     fp = report.fertilization
@@ -397,14 +878,14 @@ def main() -> None:
                             "Parametre": "Toprak Nemi",
                             "Değer": f"%{s.moisture_pct}",
                             "Hedef Aralık": f"%{ctrl.config.stage_obj.moisture_min:g}-{ctrl.config.stage_obj.moisture_max:g}",
-                            "Durum": s.water_status.upper(),
+                            "Durum": format_level_label(s.water_status),
                         }
                     ] + [
                         {
                             "Parametre": p.name,
                             "Değer": f"{p.value} {p.unit}".strip(),
                             "Hedef Aralık": p.target,
-                            "Durum": p.status.upper(),
+                            "Durum": format_level_label(p.status),
                         }
                         for p in s.parameters
                     ]
@@ -431,7 +912,7 @@ def main() -> None:
                 st.caption(report.guidance.summary)
                 for pt in report.guidance.points:
                     cite_str = "" if "[" in pt.text else (" " + "".join(f"[{c}]" for c in pt.citations))
-                    st.markdown(f"- **[{pt.topic.upper()}]** {pt.text}{cite_str}")
+                    st.markdown(f"- **[{format_topic_label(pt.topic)}]** {pt.text}{cite_str}")
                 with st.expander("📖 Kullanılan Kaynak ve Kanıt Referansları"):
                     for src in report.guidance.sources:
                         st.markdown(f"- `{src}`")
@@ -452,7 +933,15 @@ def main() -> None:
     # ==================================================================
     # SEKME 2: HITL ONAY & COOLDOWN YÖNETİMİ
     # ==================================================================
-    with tab_hitl:
+    elif active_tab == "hitl":
+        feedback = st.session_state.pop("hitl_feedback", None)
+        if feedback:
+            fb_level, fb_msg = feedback
+            if fb_level == "success":
+                st.success(fb_msg)
+            else:
+                st.info(fb_msg)
+
         st.subheader("⏱️ Cooldown (Bekleme Süresi) ve Durum Hafızası")
         cd_cards = ctrl.cooldown_overview()
         cd_col1, cd_col2 = st.columns(2)
@@ -463,89 +952,61 @@ def main() -> None:
             with col:
                 st.markdown(f"#### {title_lbl}")
                 if ev.suppressed:
-                    st.warning(f"**Durum: AKTİF (Bastırılıyor)** — Kalan: **{ev.remaining_hours:.1f} saat**\n\n{ev.reason}")
+                    st.warning(
+                        f"**Durum: {format_cooldown_status(ev.status)}** — Kalan: **{ev.remaining_hours:.1f} saat**\n\n{ev.reason}"
+                    )
                 elif ev.status == "broken_by_threshold":
-                    st.error(f"**Durum: EŞİK DEĞİŞİMİYLE KIRILDI**\n\n{ev.reason}")
+                    st.error(f"**Durum: {format_cooldown_status(ev.status)}**\n\n{ev.reason}")
                 else:
-                    st.success(f"**Durum: {ev.status.upper()}** — {ev.reason}")
+                    st.success(f"**Durum: {format_cooldown_status(ev.status)}** — {ev.reason}")
 
                 if mem is not None:
                     sn = mem.sensor_snapshot
                     st.caption(
                         f"Son Uygulama: `{mem.last_ts.strftime('%Y-%m-%d %H:%M')}` | "
-                        f"Miktar: **{mem.applied_amount:g} {mem.unit}** (`{mem.decision_status}`) | "
+                        f"Miktar: **{mem.applied_amount:g} {mem.unit}** (`{format_approval_status(mem.decision_status)}`) | "
                         f"Kayıtlı Sensör: Nem `%{sn.moisture_pct}`, N `{sn.n_ppm}`, P `{sn.p_ppm}`, K `{sn.k_ppm}`"
                     )
 
         st.divider()
-        st.subheader("🗳️ Onay Bekleyen Eylem Önerileri (Human-in-the-Loop)")
-        if not pending_list:
-            st.info("Şu anda onay bekleyen (`pending`) bir sulama veya gübreleme önerisi yok.")
+        st.subheader("🗳️ Aktif Oturum — Onay Bekleyen Eylem Önerileri (HITL)")
+        if not active_pending:
+            st.info("Aktif oturumda onay bekleyen bir sulama veya gübreleme önerisi yok.")
         else:
-            for prop in pending_list:
-                act_label = "💧 Sulama Önerisi" if prop.action_type == "sulama" else "🧪 Gübreleme Önerisi"
-                with st.form(key=f"hitl_form_{prop.approval_id}"):
-                    st.markdown(
-                        f"#### #{prop.approval_id} — {act_label}: **{prop.proposed_amount:g} {prop.unit}** "
-                        f"(`{prop.crop}` / `{prop.stage}`)"
-                    )
-                    st.write(f"**Sistem Gerekçesi:** {prop.system_reason}")
-                    sn = prop.sensor_snapshot
-                    st.caption(
-                        f"Öneri Anı Sensör Özeti: Nem `%{sn.moisture_pct}` | N `{sn.n_ppm}` | "
-                        f"P `{sn.p_ppm}` | K `{sn.k_ppm}` mg/kg | EC `{sn.ec_ds_m}` dS/m | pH `{sn.ph}`"
-                    )
-                    if prop.action_type == "gubreleme" and prop.proposed_details.get("products_kg_da"):
-                        st.caption(
-                            "Önerilen Ürünler: "
-                            + ", ".join(f"{k}: {v} kg/da" for k, v in prop.proposed_details["products_kg_da"].items())
-                        )
+            for prop in active_pending:
+                _render_hitl_approval_form(ctrl, prop, key_prefix="active")
 
-                    f_c1, f_c2, f_c3 = st.columns([2, 2, 3])
-                    with f_c1:
-                        decision_choice = st.radio(
-                            "Karar",
-                            options=["approved", "modified", "rejected"],
-                            format_func=lambda s: (
-                                "✅ Onayla" if s == "approved" else ("✏️ Doz Düzenle" if s == "modified" else "❌ Reddet")
-                            ),
-                            key=f"choice_{prop.approval_id}",
-                        )
-                    with f_c2:
-                        mod_val = float(
-                            st.number_input(
-                                f"Düzenlenen Miktar ({prop.unit})",
-                                min_value=0.1,
-                                max_value=500.0,
-                                value=max(0.5, float(prop.proposed_amount)),
-                                step=1.0,
-                                key=f"mod_{prop.approval_id}",
-                            )
-                        )
-                    with f_c3:
-                        reason_val = st.text_input(
-                            "Karar Gerekçesi (SQLite'a kaydedilir)",
-                            placeholder="Örn: Su kısıtı nedeniyle doz %30 azaltıldı / Uygun görüldü",
-                            key=f"reason_{prop.approval_id}",
-                        )
+        if stale_pending:
+            st.write("")
+            st_h1, st_h2 = st.columns([3, 1])
+            with st_h1:
+                st.markdown(
+                    f"**🕰️ Geçmiş Oturumlardan Kalan Eski Bekleyenler:** `{len(stale_pending)} kayıt`"
+                )
+            with st_h2:
+                if st.button("🧹 Eski Bekleyenleri Temizle", use_container_width=True, key="clear_stale_pending_btn"):
+                    cleared_n = ctrl.clear_stale_pending_approvals()
+                    st.session_state["hitl_feedback"] = (
+                        "success",
+                        f"{cleared_n} adet eski bekleyen onay kaydı temizlendi (Reddedildi olarak kapatıldı).",
+                    )
+                    st.rerun()
 
-                    submitted = st.form_submit_button("💾 Kararı SQLite'a Kaydet ve Uygula", type="primary")
-                    if submitted:
-                        try:
-                            resolved = ctrl.resolve_hitl(
-                                approval_id=prop.approval_id,  # type: ignore[arg-type]
-                                status=decision_choice,  # type: ignore[arg-type]
-                                modified_amount=mod_val if decision_choice == "modified" else None,
-                                reason=reason_val or f"Arayüz üzerinden '{decision_choice}' kararı verildi.",
-                                apply_actions=True,
-                            )
-                            st.success(
-                                f"Onay #{resolved.approval_id} `{resolved.status}` olarak kaydedildi "
-                                f"(Nihai doz: {resolved.effective_amount:g} {resolved.unit})."
-                            )
-                            st.rerun()
-                        except Exception as exc:
-                            st.error(f"Karar işlenemedi: {exc}")
+            with st.expander(f"📂 Eski Bekleyen Kayıtları Görüntüle ({len(stale_pending)} kayıt)", expanded=False):
+                stale_summary_rows = [
+                    {
+                        "ID": p.approval_id,
+                        "Oluşturulma": p.created_ts.strftime("%Y-%m-%d %H:%M"),
+                        "Eylem": format_action_type(p.action_type),
+                        "Durum": format_approval_status(p.status),
+                        "Önerilen": f"{p.proposed_amount:g} {p.unit}",
+                        "Gerekçe": p.system_reason or "-",
+                    }
+                    for p in stale_pending
+                ]
+                st.dataframe(stale_summary_rows, use_container_width=True, hide_index=True)
+                for prop in stale_pending:
+                    _render_hitl_approval_form(ctrl, prop, key_prefix="stale")
 
         st.divider()
         h_col1, h_col2 = st.columns(2)
@@ -557,8 +1018,8 @@ def main() -> None:
                     {
                         "ID": r["id"],
                         "Zaman": r["decided_ts"] or r["created_ts"],
-                        "Eylem": r["action_type"],
-                        "Durum": r["status"],
+                        "Eylem": format_action_type(r["action_type"]),
+                        "Durum": format_approval_status(r["status"]),
                         "Önerilen": f"{r['proposed_amount']} {r['unit']}",
                         "Nihai": f"{r['final_amount']} {r['unit']}" if r["final_amount"] is not None else "-",
                         "Kullanıcı Gerekçesi": r["user_reason"] or "-",
@@ -577,7 +1038,7 @@ def main() -> None:
                     {
                         "ID": r["id"],
                         "Zaman": r["ts"],
-                        "Karar": r["action"],
+                        "Karar": format_decision_action(r["action"]),
                         "Miktar": f"{r['amount']} {r['unit']}" if r["amount"] is not None else "-",
                         "Açıklama": r["reasoning"],
                     }
@@ -590,7 +1051,7 @@ def main() -> None:
     # ==================================================================
     # SEKME 3: SABİT TAKVİM vs AKILLI AJAN SİMÜLASYONU
     # ==================================================================
-    with tab_bench:
+    elif active_tab == "bench":
         st.subheader("📈 Akıllı Ajan Sistemi vs Klasik Sabit Takvim Karşılaştırması")
         st.caption(
             "Aynı tarla, başlangıç toprak durumu ve günlük iklim dizisi üzerinde otonom ajan yaklaşımı "
@@ -634,6 +1095,15 @@ def main() -> None:
             with s4:
                 cal_n_kg = float(st.number_input("Sabit Saf Azot Dozu (kg/da)", 0.0, 12.0, def_sched.fertilizer_npk_kg_da[0], 0.5))
 
+            b_partial_refill = st.checkbox(
+                "Kısmi Doldurma Modu (%80 hedef dolum)",
+                value=bool(ctrl.last_benchmark and ctrl.last_benchmark.agent_refill_fraction < 1.0),
+                help=(
+                    "Ajan sulamada toprağı hedef üst sınırın %100'ü yerine hedef aralığın %80'ine kadar "
+                    "doldurur; ani yağışlar için toprakta tampon boşluk bırakır."
+                ),
+            )
+
             run_b = st.form_submit_button("▶️ Karşılaştırma Simülasyonunu Çalıştır", type="primary")
             if run_b:
                 custom_sched = FixedScheduleConfig(
@@ -649,6 +1119,7 @@ def main() -> None:
                     area_da=ctrl.config.area_da,
                     climate_profile=b_prof,
                     fixed_schedule=custom_sched,
+                    partial_refill=b_partial_refill,
                 )
 
         bench = ctrl.last_benchmark
@@ -734,7 +1205,7 @@ def main() -> None:
     # ==================================================================
     # SEKME 4: GÜNLÜK RAPOR
     # ==================================================================
-    with tab_rep:
+    elif active_tab == "rep":
         if report is None:
             st.info("Rapor görüntülemek için önce analizi çalıştırın.")
         else:
@@ -753,6 +1224,14 @@ def main() -> None:
             )
             st.divider()
             st.markdown(report.to_markdown())
+
+    # ==================================================================
+    # SEKME 5: NASIL KULLANILIR?
+    # ==================================================================
+    elif active_tab == "guide":
+        _render_how_to_use_tab()
+
+    _render_api_key_floating_notice(ctrl)
 
 
 if __name__ == "__main__":
