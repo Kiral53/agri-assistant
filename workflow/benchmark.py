@@ -21,17 +21,21 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as dt_time, timedelta
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 from data.crops import Crop, Stage, get_crop
 from tools import calculator as calc
 from tools.iot_mock import SensorConfig, SoilSensorSimulator
 from tools.weather import MockWeatherProvider, WeatherService
-from workflow.cooldown import CooldownConfig
+from workflow.cooldown import CooldownConfig, SensorSnapshot
 from workflow.pipeline import AgriPipeline, FieldConfig, SimulatedSensorSource
 
 ClimateProfileKey = Literal["degisken", "kurak", "yagisli"]
+DEFAULT_PARTIAL_REFILL_FRACTION = 0.80
+SUMMARY_12_CROPS: Tuple[str, ...] = ("domates", "bugday")
+SUMMARY_12_STAGES: Tuple[str, ...] = ("gelisim", "ciceklenme")
+SUMMARY_12_CLIMATES: Tuple[str, ...] = ("degisken", "kurak", "yagisli")
 
 
 @dataclass(frozen=True)
@@ -269,6 +273,7 @@ class StrategyMetrics:
     moisture_deviation_pct_days: float = 0.0
     drained_water_pct: float = 0.0
     ec_exceed_days: int = 0
+    water_per_target_day_mm: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -332,6 +337,7 @@ class ComparisonSummary:
     deviation_diff_pct_days: float
     drainage_diff_pct_pts: float
     differing_decision_days: int
+    water_per_target_day_diff_mm: Optional[float] = None
 
     # --- Kullanımdan kalkan eski adlar (işaret = takvim - ajan). Yeni kod `*_diff_*` alanlarını kullanmalı;
     # yalnızca bu adları okuyan arayüz/eski testlerin kırılmaması için tutulur. ---
@@ -387,6 +393,17 @@ def _pct_of(diff: float, base: float) -> float:
     return round(diff / base * 100.0, 1) if base > 0 else 0.0
 
 
+def _water_per_target_day(total_water_gross_mm: float, in_target_range_days: int) -> Optional[float]:
+    """Hedef nem aralığında kalınan gün başına brüt su (mm/gün); sıfıra bölünme güvenli."""
+    if in_target_range_days <= 0:
+        return None
+    return round(total_water_gross_mm / in_target_range_days, 2)
+
+
+def _fmt_eff(val: Optional[float]) -> str:
+    return f"{val:.2f} mm/gün" if val is not None else "- (0 hedef gün)"
+
+
 @dataclass
 class BenchmarkResult:
     crop: str
@@ -401,6 +418,7 @@ class BenchmarkResult:
     summary: ComparisonSummary
     daily: List[DayComparison]
     fixed_schedule: Optional[FixedScheduleConfig] = None
+    agent_refill_fraction: float = 1.0
 
     COLUMNS = ("Metrik", "Akıllı Ajan", "Sabit Takvim", "Fark (Ajan - Takvim)", "Yön / Yorum")
 
@@ -470,6 +488,21 @@ class BenchmarkResult:
                 _direction(sm.target_days_diff,
                            more="Ajan hedef aralıkta daha uzun kaldı (olumlu)",
                            less="Ajan hedef aralıkta daha kısa kaldı (olumsuz)"),
+            ),
+            row(
+                "Hedef Nem Günü Başına Su (mm/gün)",
+                _fmt_eff(s.water_per_target_day_mm), _fmt_eff(f.water_per_target_day_mm),
+                f"{sm.water_per_target_day_diff_mm:+.2f} mm/gün" if sm.water_per_target_day_diff_mm is not None else "-",
+                (
+                    _direction(
+                        sm.water_per_target_day_diff_mm,
+                        more="Ajan hedef gün başına daha fazla su harcadı (daha düşük verim)",
+                        less="Ajan hedef gün başına daha az su harcadı (daha yüksek verim)",
+                        tol=0.005,
+                    )
+                    if sm.water_per_target_day_diff_mm is not None
+                    else "Hedef günde kalmayan taraf olduğu için oran hesaplanamadı"
+                ),
             ),
             row(
                 "Kritik Su Stresi Günü",
@@ -652,7 +685,15 @@ class BenchmarkResult:
         lines.append(
             f"# Akıllı Ajan vs Sabit Takvim Karşılaştırma Raporu ({self.crop_name} - {self.stage_name}, {self.days} Gün)"
         )
-        lines.append(f"**Alan:** {self.area_da:g} da | **İklim Profili:** `{self.climate_profile}`\n")
+        refill_lbl = (
+            f"%{self.agent_refill_fraction * 100:.0f} (kısmi doldurma)"
+            if self.agent_refill_fraction < 1.0
+            else "%100 (tam doldurma)"
+        )
+        lines.append(
+            f"**Alan:** {self.area_da:g} da | **İklim Profili:** `{self.climate_profile}` | "
+            f"**Ajan Doldurma:** {refill_lbl}\n"
+        )
         lines.append("## Özet Kıyaslama Tablosu")
         lines.append("_İşaret kuralı: **fark = ajan - takvim**. Pozitif = ajan daha fazla, negatif = ajan daha az._\n")
         lines.append("| " + " | ".join(self.COLUMNS) + " |")
@@ -723,6 +764,15 @@ def _deviation(moisture: float, stage: Stage) -> float:
     return 0.0
 
 
+def _resolve_refill_fraction(partial_refill: bool, refill_fraction: Optional[float]) -> float:
+    if refill_fraction is not None:
+        val = float(refill_fraction)
+        if not 0.0 < val <= 1.0:
+            raise ValueError("refill_fraction (0, 1] aralığında olmalı")
+        return val
+    return DEFAULT_PARTIAL_REFILL_FRACTION if partial_refill else 1.0
+
+
 def run_benchmark(
     crop: str = "domates",
     stage: str = "ciceklenme",
@@ -739,12 +789,20 @@ def run_benchmark(
     initial_ph: float = 6.5,
     start_date: Optional[date] = None,
     seed: int = 42,
+    partial_refill: bool = False,
+    refill_fraction: Optional[float] = None,
 ) -> BenchmarkResult:
-    """Akıllı ajan iş akışı ile sabit takvim yaklaşımını ikiz simülatörler üzerinde kıyaslar."""
+    """Akıllı ajan iş akışı ile sabit takvim yaklaşımını ikiz simülatörler üzerinde kıyaslar.
+
+    `partial_refill=True` (veya `refill_fraction` < 1.0, ör. 0.75-0.80) verildiğinde ajan sulamada
+    toprağı hedef üst sınırına (%100) değil, hedef aralığın belirlenen oranına kadar doldurur:
+    hedef_nem = nem_min + refill_fraction × (hedef_ust - nem_min).
+    """
     if days < 1:
         raise ValueError("days >= 1 olmalı")
     if area_da <= 0:
         raise ValueError("area_da > 0 olmalı")
+    eff_refill = _resolve_refill_fraction(partial_refill, refill_fraction)
 
     crop_obj: Crop = get_crop(crop)
     stage_obj: Stage = crop_obj.stage(stage)
@@ -811,7 +869,8 @@ def run_benchmark(
 
         # 1) Akıllı Ajan Günü (24 saat sensör okuması + karar + uygulama)
         pipe.weather = w_day.to_weather_service()
-        rep = pipe.run(report_date=cur_date, apply_actions=True)
+        use_partial = eff_refill < 1.0
+        rep = pipe.run(report_date=cur_date, apply_actions=not use_partial)
 
         s_moist = rep.sensor.moisture_pct if rep.sensor else round(smart_sim.moisture, 2)
         s_ec = rep.sensor.ec_ds_m if rep.sensor else round(smart_sim.ec, 3)
@@ -819,8 +878,33 @@ def run_benchmark(
         # Ajanın gerçekten uyguladığı sulama ve gübre miktarını belirle
         cd_irr = rep.cooldown_for("sulama")
         irr_applied = bool(rep.irrigation and rep.irrigation["irrigate"] and not (cd_irr and cd_irr.suppressed))
-        s_irr_gross = float(rep.irrigation["gross_mm"]) if irr_applied else 0.0
-        s_irr_net = float(rep.irrigation["net_mm"]) if irr_applied else 0.0
+        if irr_applied and rep.irrigation:
+            if use_partial:
+                predicted = float(rep.irrigation["predicted_moisture_pct"])
+                target_full = float(rep.irrigation["target_moisture_pct"])
+                target_partial = stage_obj.moisture_min + eff_refill * max(0.0, target_full - stage_obj.moisture_min)
+                s_irr_net = round(max(0.0, (target_partial - predicted) * (10.0 * root_depth_m)), 2)
+                s_irr_gross = round(s_irr_net / irrigation_efficiency, 2)
+                if s_irr_net > 0:
+                    smart_sim.irrigate(s_irr_net)
+                    if rep.sensor is not None:
+                        pipe.cooldown.record_applied(
+                            crop=crop_obj.key,
+                            action_type="sulama",
+                            applied_amount=s_irr_gross,
+                            unit="mm (brüt)",
+                            sensor_snapshot=SensorSnapshot.from_assessment(rep.sensor),
+                            ts=datetime.combine(cur_date, dt_time(12, 0)),
+                            stage=stage_obj.key,
+                            decision_status="auto",
+                            details={"net_mm": s_irr_net, "gross_mm": s_irr_gross, "refill_fraction": eff_refill},
+                        )
+            else:
+                s_irr_gross = float(rep.irrigation["gross_mm"])
+                s_irr_net = float(rep.irrigation["net_mm"])
+        else:
+            s_irr_gross = 0.0
+            s_irr_net = 0.0
 
         postponed = bool(rep.climate and rep.climate.postpone_fertilization)
         cd_fert = rep.cooldown_for("gubreleme")
@@ -829,6 +913,20 @@ def run_benchmark(
         if fert_applied and rep.fertilization:
             s_fert_comm = round(sum(rep.fertilization["products_kg_da"].values()), 2)
             s_nuts = rep.fertilization["nutrients_kg_da"]
+            if use_partial:
+                smart_sim.fertilize(float(s_nuts["N"]), float(s_nuts["P2O5"]), float(s_nuts["K2O"]))
+                if rep.sensor is not None:
+                    pipe.cooldown.record_applied(
+                        crop=crop_obj.key,
+                        action_type="gubreleme",
+                        applied_amount=s_fert_comm,
+                        unit="kg/da",
+                        sensor_snapshot=SensorSnapshot.from_assessment(rep.sensor),
+                        ts=datetime.combine(cur_date, dt_time(12, 0)),
+                        stage=stage_obj.key,
+                        decision_status="auto",
+                        details=rep.fertilization,
+                    )
         else:
             s_fert_comm = 0.0
             s_nuts = {"N": 0.0, "P2O5": 0.0, "K2O": 0.0}
@@ -956,12 +1054,20 @@ def run_benchmark(
         metrics.max_moisture_pct = round(max(m_list), 2)
         metrics.moisture_deviation_pct_days = round(metrics.moisture_deviation_pct_days, 2)
         metrics.drained_water_pct = round(sim_obj.total_drained_pct, 2)
+        metrics.water_per_target_day_mm = _water_per_target_day(
+            metrics.total_water_gross_mm, metrics.in_target_range_days
+        )
 
     # Tek işaret kuralı: fark = ajan - takvim
     w_diff_mm = round(smart_m.total_water_gross_mm - cal_m.total_water_gross_mm, 2)
     w_diff_m3 = round(smart_m.total_water_m3 - cal_m.total_water_m3, 2)
     f_diff_da = round(smart_m.total_commercial_fertilizer_kg_da - cal_m.total_commercial_fertilizer_kg_da, 2)
     f_diff_kg = round(smart_m.total_commercial_fertilizer_kg - cal_m.total_commercial_fertilizer_kg, 2)
+    eff_diff = (
+        round(smart_m.water_per_target_day_mm - cal_m.water_per_target_day_mm, 2)
+        if smart_m.water_per_target_day_mm is not None and cal_m.water_per_target_day_mm is not None
+        else None
+    )
 
     summary = ComparisonSummary(
         water_diff_mm=w_diff_mm,
@@ -975,6 +1081,7 @@ def run_benchmark(
         deviation_diff_pct_days=round(smart_m.moisture_deviation_pct_days - cal_m.moisture_deviation_pct_days, 2),
         drainage_diff_pct_pts=round(smart_m.drained_water_pct - cal_m.drained_water_pct, 2),
         differing_decision_days=sum(1 for d in daily_records if d.has_decision_diff),
+        water_per_target_day_diff_mm=eff_diff,
     )
 
     return BenchmarkResult(
@@ -990,7 +1097,127 @@ def run_benchmark(
         summary=summary,
         daily=daily_records,
         fixed_schedule=sched,
+        agent_refill_fraction=eff_refill,
     )
+
+
+def run_summary_12(
+    days: int = 21,
+    area_da: float = 5.0,
+    irrigation_efficiency: float = 0.90,
+    partial_refill: bool = False,
+    refill_fraction: Optional[float] = None,
+    seed: int = 42,
+) -> List[BenchmarkResult]:
+    """2 ürün (domates, bugday) × 2 evre (gelisim, ciceklenme) × 3 iklim (degisken, kurak, yagisli)
+    için 12 koşulun tamamını çalıştırır."""
+    eff_refill = _resolve_refill_fraction(partial_refill, refill_fraction)
+    results: List[BenchmarkResult] = []
+    for crop in SUMMARY_12_CROPS:
+        for stage in SUMMARY_12_STAGES:
+            for climate in SUMMARY_12_CLIMATES:
+                results.append(
+                    run_benchmark(
+                        crop=crop,
+                        stage=stage,
+                        days=days,
+                        area_da=area_da,
+                        climate_profile=climate,
+                        irrigation_efficiency=irrigation_efficiency,
+                        refill_fraction=eff_refill,
+                        seed=seed,
+                    )
+                )
+    return results
+
+
+def render_summary_12_markdown(results: Sequence[BenchmarkResult]) -> str:
+    """12 koşulun sonuçlarını tek Markdown özet tablosu ve kısa dürüst yorumla biçimlendirir."""
+    if not results:
+        return "# 12 Koşul Özeti\n\nSonuç bulunamadı.\n"
+
+    r0 = results[0]
+    refill_lbl = (
+        f"%{r0.agent_refill_fraction * 100:.0f} (kısmi doldurma)"
+        if r0.agent_refill_fraction < 1.0
+        else "%100 (tam doldurma)"
+    )
+    lines: List[str] = [
+        f"# 12 Koşul Karşılaştırma Özeti ({len(results)} Senaryo, {r0.days} Gün)",
+        f"**Alan:** {r0.area_da:g} da | **Ajan Doldurma:** {refill_lbl} | "
+        "_İşaret kuralı: **fark = ajan - takvim** (pozitif = ajan daha fazla, negatif = ajan daha az)._\n",
+        "| Ürün | Evre | İklim | Ajan Su (mm) | Takvim Su (mm) | Fark (Ajan - Takvim) | "
+        "Hedef Gün (A / T) | Ajan Su/Hedef Gün | Takvim Su/Hedef Gün | Verim Farkı (A - T) | Yön / Yorum |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+
+    less_water = more_water = same_water = 0
+    more_target = less_target = 0
+    better_eff = worse_eff = na_eff = 0
+
+    for res in results:
+        sm, s, f = res.summary, res.smart, res.fixed_calendar
+        if sm.water_diff_mm < -0.05:
+            less_water += 1
+            w_dir = "Ajan daha az su kullandı"
+        elif sm.water_diff_mm > 0.05:
+            more_water += 1
+            w_dir = "Ajan daha fazla su kullandı"
+        else:
+            same_water += 1
+            w_dir = "Su kullanımı eşit"
+
+        if sm.target_days_diff > 0:
+            more_target += 1
+        elif sm.target_days_diff < 0:
+            less_target += 1
+
+        if sm.water_per_target_day_diff_mm is None:
+            na_eff += 1
+            eff_diff_str = "-"
+            eff_note = "verim karşılaştırılamadı"
+        else:
+            eff_diff_str = f"{sm.water_per_target_day_diff_mm:+.2f} mm/gün"
+            if sm.water_per_target_day_diff_mm < -0.005:
+                better_eff += 1
+                eff_note = "daha verimli"
+            elif sm.water_per_target_day_diff_mm > 0.005:
+                worse_eff += 1
+                eff_note = "daha düşük verim"
+            else:
+                eff_note = "eşit verim"
+
+        lines.append(
+            f"| {res.crop_name} | {res.stage} | {res.climate_profile} | "
+            f"{s.total_water_gross_mm:.1f} | {f.total_water_gross_mm:.1f} | "
+            f"{sm.water_diff_mm:+.1f} mm ({sm.water_diff_pct:+.1f}%) | "
+            f"{s.in_target_range_days} / {f.in_target_range_days} | "
+            f"{_fmt_eff(s.water_per_target_day_mm)} | {_fmt_eff(f.water_per_target_day_mm)} | "
+            f"{eff_diff_str} | {w_dir}; {eff_note} |"
+        )
+
+    n = len(results)
+    lines.append("\n## Kısa Değerlendirme")
+    lines.append(
+        f"- **Toplam su kullanımı:** {n} koşulun {less_water} tanesinde ajan daha az su, "
+        f"{more_water} tanesinde daha fazla su kullandı ({same_water} koşulda eşit)."
+    )
+    lines.append(
+        f"- **Hedef nem aralığı:** {more_target} koşulda ajan hedef aralıkta daha uzun kaldı, "
+        f"{less_target} koşulda sabit takvim daha uzun kaldı."
+    )
+    lines.append(
+        f"- **Hedef gün başına su (mm/gün):** {better_eff} koşulda ajan daha az su/hedef gün "
+        f"(yüksek verim), {worse_eff} koşulda daha fazla su/hedef gün (düşük verim) üretti"
+        + (f"; {na_eff} koşulda en az bir tarafta 0 hedef gün olduğu için oran hesaplanamadı." if na_eff else ".")
+    )
+    if more_water > 0:
+        lines.append(
+            "- **Dürüst not:** Ajan tüm koşullarda sabit takvimden daha az su harcamamıştır; "
+            "özellikle yüksek buharlaşmalı/kurak koşullarda hedef nemi korumak için takvimden daha fazla "
+            "su uygulayabilmektedir."
+        )
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":
@@ -1008,7 +1235,30 @@ if __name__ == "__main__":
     ap.add_argument("--days", type=int, default=21)
     ap.add_argument("--area", type=float, default=5.0)
     ap.add_argument("--profile", default="degisken", choices=list(SCENARIO_PRESETS))
+    ap.add_argument("--summary-12", action="store_true",
+                    help="2 ürün × 2 evre × 3 iklim (12 koşul) özet tablosu üret")
+    ap.add_argument("--partial-refill", action="store_true",
+                    help="Ajan sulamada toprağı hedef aralığın %80'ine doldurur")
+    ap.add_argument("--refill-fraction", type=float, default=None,
+                    help="Özel kısmi doldurma oranı (0, 1], ör. 0.75 veya 0.80")
     args = ap.parse_args()
 
-    res = run_benchmark(crop=args.crop, stage=args.stage, days=args.days, area_da=args.area, climate_profile=args.profile)
-    print(res.to_markdown())
+    if args.summary_12:
+        all_res = run_summary_12(
+            days=args.days,
+            area_da=args.area,
+            partial_refill=args.partial_refill,
+            refill_fraction=args.refill_fraction,
+        )
+        print(render_summary_12_markdown(all_res))
+    else:
+        res = run_benchmark(
+            crop=args.crop,
+            stage=args.stage,
+            days=args.days,
+            area_da=args.area,
+            climate_profile=args.profile,
+            partial_refill=args.partial_refill,
+            refill_fraction=args.refill_fraction,
+        )
+        print(res.to_markdown())

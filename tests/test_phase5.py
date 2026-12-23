@@ -17,10 +17,16 @@ from workflow.benchmark import (
     BenchmarkResult,
     ComparisonSummary,
     FixedScheduleConfig,
+    SUMMARY_12_CLIMATES,
+    SUMMARY_12_CROPS,
+    SUMMARY_12_STAGES,
     StrategyMetrics,
     WeatherScenarioDay,
+    _water_per_target_day,
     build_weather_sequence,
+    render_summary_12_markdown,
     run_benchmark,
+    run_summary_12,
 )
 from workflow.cooldown import CooldownConfig
 
@@ -245,6 +251,82 @@ def test_report_shows_schedule_assumptions_and_references():
     assert "kullanıcı tanımlı" in md2 and "FAO-56'dan türetilmemiştir" in md2
     assert "Allen" not in md2
     assert res2.fixed_calendar.total_water_gross_mm == pytest.approx(22.0 * res2.fixed_calendar.irrigation_count)
+
+
+def test_water_per_target_day_metric_and_zero_division_safety():
+    assert _water_per_target_day(100.0, 0) is None
+    assert _water_per_target_day(100.0, -2) is None
+    assert _water_per_target_day(100.0, 5) == 20.0
+    assert _water_per_target_day(0.0, 4) == 0.0
+
+    # Gerçek koşuda metrik ve fark (ajan - takvim) tutarlı olmalı
+    res = run_benchmark(crop="domates", stage="ciceklenme", days=10, area_da=5.0, climate_profile="degisken", seed=7)
+    if res.smart.in_target_range_days > 0:
+        assert res.smart.water_per_target_day_mm == pytest.approx(
+            res.smart.total_water_gross_mm / res.smart.in_target_range_days, abs=0.02
+        )
+    if res.smart.water_per_target_day_mm is not None and res.fixed_calendar.water_per_target_day_mm is not None:
+        assert res.summary.water_per_target_day_diff_mm == pytest.approx(
+            res.smart.water_per_target_day_mm - res.fixed_calendar.water_per_target_day_mm, abs=0.02
+        )
+    rows = {r["Metrik"]: r for r in res.to_summary_rows()}
+    assert "Hedef Nem Günü Başına Su (mm/gün)" in rows
+
+    # Sıfır hedef gün senaryosu: ZeroDivisionError oluşmamalı, None ve "-" dönmeli
+    dry_day = [WeatherScenarioDay("Kavurucu", base_temp=34.0, amp=8.0, humidity=25.0, wind_ms=4.0, rain_3h_mm=0.0)]
+    no_irr_cal = FixedScheduleConfig(irrigation_interval_days=5, irrigation_gross_mm=0.0)
+    res_zero = run_benchmark(
+        crop="domates", stage="ciceklenme", days=1, weather_sequence=dry_day,
+        fixed_schedule=no_irr_cal, initial_moisture=12.0, seed=1,
+    )
+    assert res_zero.fixed_calendar.in_target_range_days == 0
+    assert res_zero.fixed_calendar.water_per_target_day_mm is None
+    assert res_zero.summary.water_per_target_day_diff_mm is None
+    zero_row = {r["Metrik"]: r for r in res_zero.to_summary_rows()}["Hedef Nem Günü Başına Su (mm/gün)"]
+    assert zero_row["Fark (Ajan - Takvim)"] == "-"
+
+
+def test_partial_refill_reduces_per_irrigation_dose_and_validates_fraction():
+    common = dict(crop="domates", stage="ciceklenme", days=8, area_da=5.0, climate_profile="kurak", initial_moisture=25.0, seed=7)
+    r_full = run_benchmark(**common)
+    r_80 = run_benchmark(**common, partial_refill=True)
+    r_75 = run_benchmark(**common, refill_fraction=0.75)
+
+    assert r_full.agent_refill_fraction == pytest.approx(1.0)
+    assert r_80.agent_refill_fraction == pytest.approx(0.80)
+    assert r_75.agent_refill_fraction == pytest.approx(0.75)
+
+    # Aynı başlangıç neminde ilk sulama gününde kısmi doldurma daha az brüt su uygular
+    assert 0.0 < r_75.daily[0].smart_irr_gross_mm < r_80.daily[0].smart_irr_gross_mm < r_full.daily[0].smart_irr_gross_mm
+    assert "kısmi doldurma" in r_80.to_markdown()
+    assert "tam doldurma" in r_full.to_markdown()
+
+    for bad in (0.0, -0.1, 1.2):
+        with pytest.raises(ValueError):
+            run_benchmark(**common, refill_fraction=bad)
+
+
+def test_summary_12_runs_all_combinations_and_renders_honest_markdown():
+    results = run_summary_12(days=7, area_da=5.0, seed=11)
+    assert len(results) == 12
+    expected_combos = {(c, s, cl) for c in SUMMARY_12_CROPS for s in SUMMARY_12_STAGES for cl in SUMMARY_12_CLIMATES}
+    actual_combos = {(r.crop, r.stage, r.climate_profile) for r in results}
+    assert actual_combos == expected_combos
+
+    md = render_summary_12_markdown(results)
+    assert "# 12 Koşul Karşılaştırma Özeti" in md
+    assert "## Kısa Değerlendirme" in md
+    assert "fark = ajan - takvim" in md.lower()
+    assert "yön / yorum" in md.lower()
+    assert "avantaj" not in md.lower() and "tasarruf" not in md.lower()
+    # Tabloda tam 12 veri satırı (başlık ve ayırıcı hariç)
+    table_lines = [ln for ln in md.splitlines() if ln.startswith("|")]
+    assert len(table_lines) == 14  # 1 başlık + 1 ayırıcı + 12 koşul
+
+    res_partial = run_summary_12(days=5, area_da=5.0, partial_refill=True, seed=11)
+    assert len(res_partial) == 12
+    assert all(r.agent_refill_fraction == pytest.approx(0.80) for r in res_partial)
+    assert "kısmi doldurma" in render_summary_12_markdown(res_partial)
 
 
 # ----------------------------------------------------------------------------
