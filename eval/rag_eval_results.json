@@ -1,0 +1,2720 @@
+{
+  "generated_at": "2026-12-23 23:56:30",
+  "questions_file": "eval\\rag_eval_questions.json",
+  "total_questions": 28,
+  "use_crop_filter": true,
+  "include_auxiliary": false,
+  "models": [
+    {
+      "label": "HashEmbeddings (Çevrimdışı N-Gram)",
+      "model_name": "hash1024",
+      "available": true,
+      "error": null,
+      "indexed_files": 8,
+      "indexed_chunks": 59,
+      "total_questions": 28,
+      "hit_at_1_count": 27,
+      "hit_at_1": 0.9643,
+      "hit_at_3_count": 27,
+      "hit_at_3": 0.9643,
+      "failed_at_1_count": 1,
+      "failed_at_3_count": 1,
+      "failed_at_1_ids": [
+        "Q05"
+      ],
+      "failed_at_3_ids": [
+        "Q05"
+      ],
+      "questions": [
+        {
+          "id": "Q01",
+          "question": "Hasada yakın domatesler çatlıyor, sulamayı nasıl ayarlamalıyım?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Hasat dönemi"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi",
+              "crop": "domates",
+              "score": 0.2351,
+              "matched": true,
+              "preview": "Domateste uzun süreli su stresinin ardından aniden yoğun sulama yapılması veya sağanak yağış meyve etinin kabuktan daha hızlı genişlemesine "
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi",
+              "crop": "genel",
+              "score": 0.2051,
+              "matched": false,
+              "preview": "Toprak pH değeri 6.0'nın altına düştüğünde asidik ortam oluşur; fosfor demir ve alüminyum bileşikleriyle bağlanarak bitki tarafından alınama"
+            },
+            {
+              "rank": 3,
+              "source": "domates_rehber.md",
+              "section": "Hasat dönemi",
+              "crop": "domates",
+              "score": 0.2045,
+              "matched": true,
+              "preview": "Hasat dönemi Sulama kademeli azaltılır, toprak nemi %24-32 aralığında `[doğrulanmalı]` tutulur. Azotlu gübre kesilir. Hasattan hemen önce yo"
+            }
+          ]
+        },
+        {
+          "id": "Q02",
+          "question": "Domates meyvelerinin dibinde siyah çürük lekeler oluşuyor, sebebi nedir ve nasıl önlenir?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Çiçeklenme ve meyve tutumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.2179,
+              "matched": true,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "crop": "domates",
+              "score": 0.1975,
+              "matched": false,
+              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.1871,
+              "matched": false,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            }
+          ]
+        },
+        {
+          "id": "Q03",
+          "question": "Fırtına ve sağanak yağmurdan sonra buğdayda yatma oluyor, azotlu gübreyi fazla mı kaçırdık?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "yatma",
+                "lodging"
+              ]
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2219,
+              "matched": true,
+              "preview": "Şiddetli yağış ve kuvvetli rüzgarların bir arada görüldüğü fırtınalı dönemlerde özellikle aşırı azot uygulanmış buğday parsellerinde yatma ("
+            },
+            {
+              "rank": 2,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Efektif Yağış ve Derin Sızma (Deep Percolation)",
+              "crop": "genel",
+              "score": 0.2152,
+              "matched": false,
+              "preview": "Her yağışın tamamı kök bölgesinde depolanamaz; yüzey akışı ve derin sızma kayıpları düşüldükten sonra bitkinin kullanabildiği kısma efektif "
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
+              "crop": "genel",
+              "score": 0.2076,
+              "matched": false,
+              "preview": "- **Çiçeklenme ve Meyve / Dane Dolumu**: Aşırı azot vejetatif büyümeyi teşvik edip çiçek tutumunu ve meyve kalitesini düşürebileceğinden pot"
+            }
+          ]
+        },
+        {
+          "id": "Q04",
+          "question": "Domates fidelerinin alt yapraklarında sararma başladı, hangi besin eksik olabilir?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "domates",
+              "score": 0.3281,
+              "matched": true,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği olabilir. - Yaprak kenarlarında kızarma/kuruma: potasyum eksikliği. - Mor yaprak dam"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri",
+              "crop": "genel",
+              "score": 0.2793,
+              "matched": false,
+              "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.2586,
+              "matched": false,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            }
+          ]
+        },
+        {
+          "id": "Q05",
+          "question": "Toprakta aşırı tuzluluk çıktı, gübrelemeyi kesip tuzu kök bölgesinden aşağı yıkamak için ne yapmalıyım?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": false,
+          "hit_at_3": false,
+          "first_hit_rank": null,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yıkama Sulaması (Leaching Fraction) Uygulaması"
+            },
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Su ve Besin Etkileşimi",
+              "crop": "genel",
+              "score": 0.2814,
+              "matched": false,
+              "preview": "Su ve Besin Etkileşimi Bitkiler besin elementlerini yalnızca toprak çözeltisi içinde çözünmüş halde iken kökleriyle alabilir. Kurak toprakta"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.2718,
+              "matched": false,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            },
+            {
+              "rank": 3,
+              "source": "bugday_rehber.md",
+              "section": "Ekim ve çıkış",
+              "crop": "bugday",
+              "score": 0.2642,
+              "matched": false,
+              "preview": "Ekim ve çıkış Tohum yatağı nemli olmalıdır; toprak nemi %22-32 aralığında `[doğrulanmalı]` tutulur. Ekimle birlikte taban gübresi (DAP veya "
+            }
+          ]
+        },
+        {
+          "id": "Q06",
+          "question": "Kavurucu öğle sıcaklarında domates çiçekleri tutmuyor hep dökülüyor, hangi saatte sulama yapmalıyım?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Çiçeklenme ve meyve tutumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi",
+              "crop": "domates",
+              "score": 0.2794,
+              "matched": true,
+              "preview": "Domateste gündüz sıcaklığının 35 °C üzerine çıkması polen canlılığını ve dişicik tepesi alıcılığını hızla bozar; döllenme gerçekleşemediği i"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.2704,
+              "matched": false,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 3,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri",
+              "crop": "genel",
+              "score": 0.2258,
+              "matched": false,
+              "preview": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri Gerçek bitki su tüketimi `ETc = Kc × ET0` formülüyle hesaplanır. Bitki katsayısı (Kc) ürünün fen"
+            }
+          ]
+        },
+        {
+          "id": "Q07",
+          "question": "Geceleri hava çok serinliyor, domatesler kedi yüzü gibi yamuk ve çekirdeksiz çıkıyor, neden?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "crop": "domates",
+              "score": 0.3042,
+              "matched": true,
+              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri",
+              "crop": "genel",
+              "score": 0.222,
+              "matched": false,
+              "preview": "Kimyasal gübrelerin tamamı toprak çözeltisinin tuzluluğunu artırır. Bu nedenle toprak EC değeri ürünün maksimum tolerans sınırının %80'ine u"
+            },
+            {
+              "rank": 3,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri",
+              "crop": "domates",
+              "score": 0.2135,
+              "matched": false,
+              "preview": "Domates dona karşı son derece hassastır; hava sıcaklığının 2 °C ve altına düşme tahmini fide ve çiçeklenme evresinde ciddi doku hasarı riski"
+            }
+          ]
+        },
+        {
+          "id": "Q08",
+          "question": "Bu gece kırağı ve don bekleniyor, yeni diktiğimiz genç domates fidelerini soğuktan nasıl koruruz?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri",
+              "crop": "domates",
+              "score": 0.3072,
+              "matched": true,
+              "preview": "Domates dona karşı son derece hassastır; hava sıcaklığının 2 °C ve altına düşme tahmini fide ve çiçeklenme evresinde ciddi doku hasarı riski"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "crop": "domates",
+              "score": 0.2814,
+              "matched": false,
+              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+            },
+            {
+              "rank": 3,
+              "source": "domates_rehber.md",
+              "section": "Fide dikimi (Ekim evresi)",
+              "crop": "domates",
+              "score": 0.2256,
+              "matched": false,
+              "preview": "Fide dikimi (Ekim evresi) Fide dikiminden sonra ilk 2 hafta kök bölgesi nemli tutulur. Hafif ve sık sulama yapılır; toprak nemi %28-38 aralı"
+            }
+          ]
+        },
+        {
+          "id": "Q09",
+          "question": "Soğuk toprakta domates yapraklarının damarları morardı ve yaprak kenarlarında kuruma var, hangi besinler eksiktir?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "domates",
+              "score": 0.4153,
+              "matched": true,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği olabilir. - Yaprak kenarlarında kızarma/kuruma: potasyum eksikliği. - Mor yaprak dam"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.2793,
+              "matched": false,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 3,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yıkama Sulaması (Leaching Fraction) Uygulaması",
+              "crop": "genel",
+              "score": 0.2749,
+              "matched": false,
+              "preview": "Kök bölgesinde biriken fazla tuzların alt toprak katmanlarına taşınması için kontrollü yıkama sulaması yapılır. Yıkama suyu miktarı sulama s"
+            }
+          ]
+        },
+        {
+          "id": "Q10",
+          "question": "Domates fidelerini tarlaya yeni diktik, ilk iki hafta sulama sıklığı ve taban gübresi nasıl olmalı?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Fide dikimi (Ekim evresi)"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Fide dikimi (Ekim evresi)",
+              "crop": "domates",
+              "score": 0.4271,
+              "matched": true,
+              "preview": "Fide dikimi (Ekim evresi) Fide dikiminden sonra ilk 2 hafta kök bölgesi nemli tutulur. Hafif ve sık sulama yapılır; toprak nemi %28-38 aralı"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi",
+              "crop": "domates",
+              "score": 0.2811,
+              "matched": false,
+              "preview": "Domateste gündüz sıcaklığının 35 °C üzerine çıkması polen canlılığını ve dişicik tepesi alıcılığını hızla bozar; döllenme gerçekleşemediği i"
+            },
+            {
+              "rank": 3,
+              "source": "domates_rehber.md",
+              "section": "Vejetatif gelişim",
+              "crop": "domates",
+              "score": 0.2774,
+              "matched": false,
+              "preview": "Vejetatif gelişim Bu dönemde azot ihtiyacı yüksektir. Damla sulama ile fertigasyon (gübreli sulama) tercih edilir. Toprak nemi %26-36 aralığ"
+            }
+          ]
+        },
+        {
+          "id": "Q11",
+          "question": "Domateste gelişim döneminde aşırı azot verirsek yaprak ve meyve tutumunu nasıl etkiler?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Vejetatif gelişim"
+            },
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Vejetatif gelişim",
+              "crop": "domates",
+              "score": 0.4104,
+              "matched": true,
+              "preview": "Vejetatif gelişim Bu dönemde azot ihtiyacı yüksektir. Damla sulama ile fertigasyon (gübreli sulama) tercih edilir. Toprak nemi %26-36 aralığ"
+            },
+            {
+              "rank": 2,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri",
+              "crop": "genel",
+              "score": 0.3684,
+              "matched": false,
+              "preview": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri Gerçek bitki su tüketimi `ETc = Kc × ET0` formülüyle hesaplanır. Bitki katsayısı (Kc) ürünün fen"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
+              "crop": "genel",
+              "score": 0.3511,
+              "matched": true,
+              "preview": "- **Çiçeklenme ve Meyve / Dane Dolumu**: Aşırı azot vejetatif büyümeyi teşvik edip çiçek tutumunu ve meyve kalitesini düşürebileceğinden pot"
+            }
+          ]
+        },
+        {
+          "id": "Q12",
+          "question": "Domates tarlasında toprak EC değeri 2.2 dS/m ölçüldü, gübreli sulama dozunu yarıya mı indirmeliyim yoksa tamamen mi kesmeliyim?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Tuzluluk Stresi (EC > 2.5 dS/m) ve Tuzlu Suda Fertigasyon"
+            },
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Tuzluluk Stresi (EC > 2.5 dS/m) ve Tuzlu Suda Fertigasyon",
+              "crop": "domates",
+              "score": 0.3558,
+              "matched": true,
+              "preview": "Domates için toprak EC üst sınırı 2.5 dS/m'dir; EC 2.0 dS/m seviyesini aştığında [doğrulanmalı] fertigasyon dozları yarıya indirilmeli, 2.5 "
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi",
+              "crop": "genel",
+              "score": 0.3387,
+              "matched": false,
+              "preview": "Toprak pH değeri 6.0'nın altına düştüğünde asidik ortam oluşur; fosfor demir ve alüminyum bileşikleriyle bağlanarak bitki tarafından alınama"
+            },
+            {
+              "rank": 3,
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "crop": "genel",
+              "score": 0.3309,
+              "matched": false,
+              "preview": "Metin Tarla sensörlerinden güvenilir kararlar alabilmek için toprak nemi (%), EC (dS/m), pH, NPK (mg/kg) ve toprak sıcaklığı probları bitkin"
+            }
+          ]
+        },
+        {
+          "id": "Q13",
+          "question": "Domates için ideal gündüz-gece sıcaklık aralığı, toprak pH değeri ve EC tuzluluk sınırı kaçtır?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Genel"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Genel",
+              "crop": "domates",
+              "score": 0.3707,
+              "matched": true,
+              "preview": "Genel Domates sıcak iklim sebzesidir; ideal gündüz sıcaklığı 22-28 °C, gece 14-18 °C'dir. Toprak pH'ı 6.0-6.8, EC değeri 2.5 dS/m'nin altınd"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri",
+              "crop": "domates",
+              "score": 0.3323,
+              "matched": false,
+              "preview": "Domates dona karşı son derece hassastır; hava sıcaklığının 2 °C ve altına düşme tahmini fide ve çiçeklenme evresinde ciddi doku hasarı riski"
+            },
+            {
+              "rank": 3,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri",
+              "crop": "genel",
+              "score": 0.3295,
+              "matched": false,
+              "preview": "Kimyasal gübrelerin tamamı toprak çözeltisinin tuzluluğunu artırır. Bu nedenle toprak EC değeri ürünün maksimum tolerans sınırının %80'ine u"
+            }
+          ]
+        },
+        {
+          "id": "Q14",
+          "question": "Buğday ekiminde tohum yatağı nemi nasıl tutulmalı ve ekimle birlikte hangi taban gübresi verilir?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Ekim ve çıkış"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_rehber.md",
+              "section": "Ekim ve çıkış",
+              "crop": "bugday",
+              "score": 0.5059,
+              "matched": true,
+              "preview": "Ekim ve çıkış Tohum yatağı nemli olmalıdır; toprak nemi %22-32 aralığında `[doğrulanmalı]` tutulur. Ekimle birlikte taban gübresi (DAP veya "
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.3048,
+              "matched": false,
+              "preview": "Şiddetli yağış ve kuvvetli rüzgarların bir arada görüldüğü fırtınalı dönemlerde özellikle aşırı azot uygulanmış buğday parsellerinde yatma ("
+            },
+            {
+              "rank": 3,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2364,
+              "matched": false,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            }
+          ]
+        },
+        {
+          "id": "Q15",
+          "question": "Buğdayda üst gübre azotunu tek seferde mi yoksa kardeşlenme sonu ve sapa kalkma başında bölerek mi vermeliyiz?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Kardeşlenme ve sapa kalkma"
+            },
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "kardeşlenme",
+                "bölünerek"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.394,
+              "matched": true,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            },
+            {
+              "rank": 2,
+              "source": "bugday_rehber.md",
+              "section": "Kardeşlenme ve sapa kalkma",
+              "crop": "bugday",
+              "score": 0.3877,
+              "matched": true,
+              "preview": "Kardeşlenme ve sapa kalkma Üst gübre azotu bölünerek uygulanır: kardeşlenme sonu ve sapa kalkma başlangıcı. Toplam yaklaşık 8 kg N/da `[doğr"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.2486,
+              "matched": false,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            }
+          ]
+        },
+        {
+          "id": "Q16",
+          "question": "Buğday başak çıkarırken 32 derece sıcak rüzgar esti, taneler cılız kalmasın diye toprak nemi kaça düşmeden sulamalıyım?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "30 °C",
+                "bin dane"
+              ]
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Başaklanma ve dane dolumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2562,
+              "matched": true,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+            },
+            {
+              "rank": 2,
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "crop": "genel",
+              "score": 0.2546,
+              "matched": false,
+              "preview": "Metin Tarla sensörlerinden güvenilir kararlar alabilmek için toprak nemi (%), EC (dS/m), pH, NPK (mg/kg) ve toprak sıcaklığı probları bitkin"
+            },
+            {
+              "rank": 3,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2466,
+              "matched": false,
+              "preview": "Kışlık buğday kardeşlenme evresinde düşük sıcaklıklara görece dayanıklıdır ve hafif donları tolere edebilir. Ancak sapa kalkma ve özellikle "
+            }
+          ]
+        },
+        {
+          "id": "Q17",
+          "question": "İlkbaharda buğday sapa kalkmışken gece hava sıfırın altına düşerse boş başak oluşur mu?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "boş başak",
+                "geç ilkbahar donları"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.3383,
+              "matched": true,
+              "preview": "Kışlık buğday kardeşlenme evresinde düşük sıcaklıklara görece dayanıklıdır ve hafif donları tolere edebilir. Ancak sapa kalkma ve özellikle "
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2037,
+              "matched": false,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+            },
+            {
+              "rank": 3,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.1916,
+              "matched": false,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            }
+          ]
+        },
+        {
+          "id": "Q18",
+          "question": "Kurak geçen sezonda suyumuz kısıtlı, buğdayda sulama önceliğini hangi gelişim dönemine vermeliyiz?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "sulama önceliği",
+                "kısıtlı su"
+              ]
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Başaklanma ve dane dolumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.3731,
+              "matched": true,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            },
+            {
+              "rank": 2,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri",
+              "crop": "genel",
+              "score": 0.2842,
+              "matched": false,
+              "preview": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri Gerçek bitki su tüketimi `ETc = Kc × ET0` formülüyle hesaplanır. Bitki katsayısı (Kc) ürünün fen"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
+              "crop": "genel",
+              "score": 0.2359,
+              "matched": false,
+              "preview": "Bölünmüş Azot Uygulaması ve Evre Planlaması Azot toprakta hareketli bir besindir ve tek seferde yüksek dozda uygulandığında yıkanma, amonyak"
+            }
+          ]
+        },
+        {
+          "id": "Q19",
+          "question": "Buğdayı biçerdöverle hasat etmek için dane nemi yüzde kaç olmalı, hasat öncesi geç sulama zarar verir mi?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Olgunlaşma ve hasat"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_rehber.md",
+              "section": "Olgunlaşma ve hasat",
+              "crop": "bugday",
+              "score": 0.3731,
+              "matched": true,
+              "preview": "Olgunlaşma ve hasat Sulama kesilir. Hasat dane nemi %12-14 olduğunda yapılır. Geç sulama hastalık riskini ve dane kalitesi kaybını artırır. "
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2604,
+              "matched": false,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+            },
+            {
+              "rank": 3,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2593,
+              "matched": false,
+              "preview": "Şiddetli yağış ve kuvvetli rüzgarların bir arada görüldüğü fırtınalı dönemlerde özellikle aşırı azot uygulanmış buğday parsellerinde yatma ("
+            }
+          ]
+        },
+        {
+          "id": "Q20",
+          "question": "Ilık ve nemli havadan sonra buğdayda pas hastalığı ve alt yapraklarda sararma görüldü, ne yapılmalı?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "bugday",
+              "score": 0.4782,
+              "matched": true,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği. - Sulama sonrası yatma: aşırı azot ve rüzgar. - Pas hastalığı: nemli ve ılık havada"
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek Toprak pH (> 6.8 / > 7.5) ve Mikro Element Eksikliği",
+              "crop": "genel",
+              "score": 0.2532,
+              "matched": false,
+              "preview": "Kireçli ve alkali topraklarda (domateste pH > 6.8, buğdayda pH > 7.5) fosfor kalsiyumla birleşerek çözünmez bileşikler oluşturur. Bunun yanı"
+            },
+            {
+              "rank": 3,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2442,
+              "matched": false,
+              "preview": "Şiddetli yağış ve kuvvetli rüzgarların bir arada görüldüğü fırtınalı dönemlerde özellikle aşırı azot uygulanmış buğday parsellerinde yatma ("
+            }
+          ]
+        },
+        {
+          "id": "Q21",
+          "question": "Buğday tuzlu toprağa ne kadar dayanır, yüksek EC çimlenme ve çıkışta seyrekliğe yol açar mı?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "seyrek çıkış",
+                "4.8 dS/m",
+                "6.0 dS/m"
+              ]
+            },
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Toprak EC Ölçümü ve Tuzluluk Sınıfları"
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Genel"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.4035,
+              "matched": true,
+              "preview": "Buğday tuzluluğa orta-yüksek toleranslı bir tahıldır ve toprak EC değeri yaklaşık 6.0 dS/m düzeyine kadar verimi büyük ölçüde koruyabilir. B"
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Toprak EC Ölçümü ve Tuzluluk Sınıfları",
+              "crop": "genel",
+              "score": 0.2926,
+              "matched": true,
+              "preview": "Toprak elektriksel iletkenliği (EC, dS/m) kök bölgesindeki çözünmüş toplam tuz yoğunluğunu gösterir. EC arttıkça toprağın ozmotik basıncı yü"
+            },
+            {
+              "rank": 3,
+              "source": "bugday_rehber.md",
+              "section": "Genel",
+              "crop": "bugday",
+              "score": 0.2305,
+              "matched": true,
+              "preview": "Genel Buğday serin iklim tahılıdır. Toprak pH'ı 6.0-7.5 arası uygundur ve tuzluluğa domatese göre dayanıklıdır (EC 6 dS/m'ye kadar). Kışlık "
+            }
+          ]
+        },
+        {
+          "id": "Q22",
+          "question": "Yarın kuvvetli sağanak yağış bekleniyor, bugün tarlaya üre ve nitrat gübresi atsam yağmur yıkayıp götürür mü?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi"
+            },
+            {
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "nitratın",
+                "taban suyu"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.3484,
+              "matched": true,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.2363,
+              "matched": false,
+              "preview": "Şiddetli yağış ve kuvvetli rüzgarların bir arada görüldüğü fırtınalı dönemlerde özellikle aşırı azot uygulanmış buğday parsellerinde yatma ("
+            },
+            {
+              "rank": 3,
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "crop": "genel",
+              "score": 0.2194,
+              "matched": true,
+              "preview": "İyi drenajlı toprak yönetimi ve azot yıkanmasının önlenmesi sürdürülebilir tarımın temelidir. Tarla kapasitesini aşan sulama veya yoğun yağı"
+            }
+          ]
+        },
+        {
+          "id": "Q23",
+          "question": "Damla sulama boruları tıkanmasın diye fertigasyon yaparken önce ve sonra temiz su geçirmek gerekir mi?",
+          "crop": null,
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri",
+              "crop": "genel",
+              "score": 0.4515,
+              "matched": true,
+              "preview": "Damla Sulama ile Fertigasyon İlkeleri"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri",
+              "crop": "genel",
+              "score": 0.3375,
+              "matched": true,
+              "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
+            },
+            {
+              "rank": 3,
+              "source": "domates_rehber.md",
+              "section": "Vejetatif gelişim",
+              "crop": "domates",
+              "score": 0.2621,
+              "matched": false,
+              "preview": "Vejetatif gelişim Bu dönemde azot ihtiyacı yüksektir. Damla sulama ile fertigasyon (gübreli sulama) tercih edilir. Toprak nemi %26-36 aralığ"
+            }
+          ]
+        },
+        {
+          "id": "Q24",
+          "question": "Kireçli ve yüksek pH'lı tarlada üre gübresi havaya uçar mı, yerine Amonyum Sülfat seçmek daha mı doğrudur?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek pH Topraklarda Asidik Azot Kaynağı Seçimi"
+            },
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek pH Topraklarda Asidik Azot Kaynağı Seçimi",
+              "crop": "genel",
+              "score": 0.3978,
+              "matched": true,
+              "preview": "Toprak pH'ı yüksek olduğunda azot kaynağı olarak üre (46-0-0) yerine fizyolojik asidik reaksiyona sahip Amonyum Sülfat (21-0-0) tercih edilm"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.3465,
+              "matched": true,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.254,
+              "matched": false,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            }
+          ]
+        },
+        {
+          "id": "Q25",
+          "question": "Alkali kireçli toprakta genç yapraklarda damar arası sararma (kloroz) var, demir ve çinko eksikliği için ne uygulanmalı?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek Toprak pH (> 6.8 / > 7.5) ve Mikro Element Eksikliği"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek Toprak pH (> 6.8 / > 7.5) ve Mikro Element Eksikliği",
+              "crop": "genel",
+              "score": 0.4282,
+              "matched": true,
+              "preview": "Kireçli ve alkali topraklarda (domateste pH > 6.8, buğdayda pH > 7.5) fosfor kalsiyumla birleşerek çözünmez bileşikler oluşturur. Bunun yanı"
+            },
+            {
+              "rank": 2,
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "domates",
+              "score": 0.3146,
+              "matched": false,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği olabilir. - Yaprak kenarlarında kızarma/kuruma: potasyum eksikliği. - Mor yaprak dam"
+            },
+            {
+              "rank": 3,
+              "source": "bugday_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "bugday",
+              "score": 0.2781,
+              "matched": false,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği. - Sulama sonrası yatma: aşırı azot ve rüzgar. - Pas hastalığı: nemli ve ılık havada"
+            }
+          ]
+        },
+        {
+          "id": "Q26",
+          "question": "Toprak pH değeri 5.4 çıktı, asidik toprakta fosfor neden bağlanır ve tarım kireci uygulanmalı mı?",
+          "crop": null,
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi",
+              "crop": "genel",
+              "score": 0.4029,
+              "matched": true,
+              "preview": "Toprak pH değeri 6.0'nın altına düştüğünde asidik ortam oluşur; fosfor demir ve alüminyum bileşikleriyle bağlanarak bitki tarafından alınama"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
+              "crop": "genel",
+              "score": 0.3004,
+              "matched": false,
+              "preview": "Bölünmüş Azot Uygulaması ve Evre Planlaması Azot toprakta hareketli bir besindir ve tek seferde yüksek dozda uygulandığında yıkanma, amonyak"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.3,
+              "matched": false,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            }
+          ]
+        },
+        {
+          "id": "Q27",
+          "question": "Damla, yağmurlama ve salma sulama sistemlerinin randımanı yüzde kaçtır ve rüzgarlı öğle vaktinde yağmurlama yapılır mı?",
+          "crop": null,
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Sistem Randımanları ve Brüt Su Miktarı"
+            },
+            {
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Zamanlaması ve Rüzgar Koşulları"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Zamanlaması ve Rüzgar Koşulları",
+              "crop": "genel",
+              "score": 0.3684,
+              "matched": true,
+              "preview": "Sulama Zamanlaması ve Rüzgar Koşulları Sulama mümkün olduğunca sabah erken saatlerde veya akşam serinliğinde yapılmalıdır. Öğle saatlerinde "
+            },
+            {
+              "rank": 2,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Sistem Randımanları ve Brüt Su Miktarı",
+              "crop": "genel",
+              "score": 0.3477,
+              "matched": true,
+              "preview": "Sulama Sistem Randımanları ve Brüt Su Miktarı Net sulama ihtiyacı, kök bölgesindeki eksikliği kapatmak için bitkiye ulaşması gereken su mikt"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri",
+              "crop": "genel",
+              "score": 0.2708,
+              "matched": false,
+              "preview": "Damla Sulama ile Fertigasyon İlkeleri"
+            }
+          ]
+        },
+        {
+          "id": "Q28",
+          "question": "Tarladaki toprak nem sensörü sabahtan beri hiç değişmeden aynı sayıyı gösteriyor, cihaza güvenip yüksek hacimli suyu açayım mı?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "donmuş",
+                "şüpheli sensör"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "crop": "genel",
+              "score": 0.2705,
+              "matched": true,
+              "preview": "Veri kalite kontrolü kapsamında ardışık saatlerde hiç değişmeyen (donmuş) sensör değerleri, fiziksel sınırların dışındaki okumalar (örneğin "
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.226,
+              "matched": false,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            },
+            {
+              "rank": 3,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek pH Topraklarda Asidik Azot Kaynağı Seçimi",
+              "crop": "genel",
+              "score": 0.2192,
+              "matched": false,
+              "preview": "Toprak pH'ı yüksek olduğunda azot kaynağı olarak üre (46-0-0) yerine fizyolojik asidik reaksiyona sahip Amonyum Sülfat (21-0-0) tercih edilm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Anlamsal (paraphrase-multilingual-MiniLM-L12-v2)",
+      "model_name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "available": true,
+      "error": null,
+      "indexed_files": 8,
+      "indexed_chunks": 59,
+      "total_questions": 28,
+      "hit_at_1_count": 21,
+      "hit_at_1": 0.75,
+      "hit_at_3_count": 26,
+      "hit_at_3": 0.9286,
+      "failed_at_1_count": 7,
+      "failed_at_3_count": 2,
+      "failed_at_1_ids": [
+        "Q01",
+        "Q04",
+        "Q05",
+        "Q11",
+        "Q14",
+        "Q19",
+        "Q28"
+      ],
+      "failed_at_3_ids": [
+        "Q05",
+        "Q19"
+      ],
+      "questions": [
+        {
+          "id": "Q01",
+          "question": "Hasada yakın domatesler çatlıyor, sulamayı nasıl ayarlamalıyım?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": false,
+          "hit_at_3": true,
+          "first_hit_rank": 2,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Hasat dönemi"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.6582,
+              "matched": false,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 2,
+              "source": "domates_rehber.md",
+              "section": "Hasat dönemi",
+              "crop": "domates",
+              "score": 0.6098,
+              "matched": true,
+              "preview": "Hasat dönemi Sulama kademeli azaltılır, toprak nemi %24-32 aralığında `[doğrulanmalı]` tutulur. Azotlu gübre kesilir. Hasattan hemen önce yo"
+            },
+            {
+              "rank": 3,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Kök Bölgesi Su Dengesi: TAW, RAW ve Ks",
+              "crop": "genel",
+              "score": 0.5809,
+              "matched": false,
+              "preview": ". Kök bölgesi su tükenmesi (Dr) RAW sınırını aştığında su stresi katsayısı Ks < 1 olur ve bitki stoma kapatarak büyümeyi yavaşlatır. (Kaynak"
+            }
+          ]
+        },
+        {
+          "id": "Q02",
+          "question": "Domates meyvelerinin dibinde siyah çürük lekeler oluşuyor, sebebi nedir ve nasıl önlenir?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Çiçeklenme ve meyve tutumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.6642,
+              "matched": true,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi",
+              "crop": "domates",
+              "score": 0.5149,
+              "matched": false,
+              "preview": "Domateste uzun süreli su stresinin ardından aniden yoğun sulama yapılması veya sağanak yağış meyve etinin kabuktan daha hızlı genişlemesine "
+            },
+            {
+              "rank": 3,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "crop": "domates",
+              "score": 0.4972,
+              "matched": false,
+              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+            }
+          ]
+        },
+        {
+          "id": "Q03",
+          "question": "Fırtına ve sağanak yağmurdan sonra buğdayda yatma oluyor, azotlu gübreyi fazla mı kaçırdık?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "yatma",
+                "lodging"
+              ]
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.6576,
+              "matched": true,
+              "preview": "Şiddetli yağış ve kuvvetli rüzgarların bir arada görüldüğü fırtınalı dönemlerde özellikle aşırı azot uygulanmış buğday parsellerinde yatma ("
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.6481,
+              "matched": false,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+            },
+            {
+              "rank": 3,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.6427,
+              "matched": false,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            }
+          ]
+        },
+        {
+          "id": "Q04",
+          "question": "Domates fidelerinin alt yapraklarında sararma başladı, hangi besin eksik olabilir?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": false,
+          "hit_at_3": true,
+          "first_hit_rank": 3,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.5696,
+              "matched": false,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri",
+              "crop": "domates",
+              "score": 0.5305,
+              "matched": false,
+              "preview": "Domates dona karşı son derece hassastır; hava sıcaklığının 2 °C ve altına düşme tahmini fide ve çiçeklenme evresinde ciddi doku hasarı riski"
+            },
+            {
+              "rank": 3,
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "domates",
+              "score": 0.5006,
+              "matched": true,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği olabilir. - Yaprak kenarlarında kızarma/kuruma: potasyum eksikliği. - Mor yaprak dam"
+            }
+          ]
+        },
+        {
+          "id": "Q05",
+          "question": "Toprakta aşırı tuzluluk çıktı, gübrelemeyi kesip tuzu kök bölgesinden aşağı yıkamak için ne yapmalıyım?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": false,
+          "hit_at_3": false,
+          "first_hit_rank": null,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yıkama Sulaması (Leaching Fraction) Uygulaması"
+            },
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.6496,
+              "matched": false,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Su ve Besin Etkileşimi",
+              "crop": "genel",
+              "score": 0.6159,
+              "matched": false,
+              "preview": "Su ve Besin Etkileşimi Bitkiler besin elementlerini yalnızca toprak çözeltisi içinde çözünmüş halde iken kökleriyle alabilir. Kurak toprakta"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri",
+              "crop": "genel",
+              "score": 0.61,
+              "matched": false,
+              "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
+            }
+          ]
+        },
+        {
+          "id": "Q06",
+          "question": "Kavurucu öğle sıcaklarında domates çiçekleri tutmuyor hep dökülüyor, hangi saatte sulama yapmalıyım?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi"
+            },
+            {
+              "source": "domates_rehber.md",
+              "section": "Çiçeklenme ve meyve tutumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Çiçeklenme ve meyve tutumu",
+              "crop": "domates",
+              "score": 0.7148,
+              "matched": true,
+              "preview": "Çiçeklenme ve meyve tutumu Su ihtiyacı en yüksek dönemdir (Kc ≈ 1.15). Düzensiz sulama çiçek dökümüne, meyve çatlamasına ve çiçek ucu çürükl"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi",
+              "crop": "domates",
+              "score": 0.6731,
+              "matched": true,
+              "preview": "Domateste gündüz sıcaklığının 35 °C üzerine çıkması polen canlılığını ve dişicik tepesi alıcılığını hızla bozar; döllenme gerçekleşemediği i"
+            },
+            {
+              "rank": 3,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "crop": "domates",
+              "score": 0.6485,
+              "matched": false,
+              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+            }
+          ]
+        },
+        {
+          "id": "Q07",
+          "question": "Geceleri hava çok serinliyor, domatesler kedi yüzü gibi yamuk ve çekirdeksiz çıkıyor, neden?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "crop": "domates",
+              "score": 0.6378,
+              "matched": true,
+              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri",
+              "crop": "domates",
+              "score": 0.5247,
+              "matched": false,
+              "preview": "Domates dona karşı son derece hassastır; hava sıcaklığının 2 °C ve altına düşme tahmini fide ve çiçeklenme evresinde ciddi doku hasarı riski"
+            },
+            {
+              "rank": 3,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi",
+              "crop": "domates",
+              "score": 0.5193,
+              "matched": false,
+              "preview": "Domateste gündüz sıcaklığının 35 °C üzerine çıkması polen canlılığını ve dişicik tepesi alıcılığını hızla bozar; döllenme gerçekleşemediği i"
+            }
+          ]
+        },
+        {
+          "id": "Q08",
+          "question": "Bu gece kırağı ve don bekleniyor, yeni diktiğimiz genç domates fidelerini soğuktan nasıl koruruz?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri",
+              "crop": "domates",
+              "score": 0.7,
+              "matched": true,
+              "preview": "Domates dona karşı son derece hassastır; hava sıcaklığının 2 °C ve altına düşme tahmini fide ve çiçeklenme evresinde ciddi doku hasarı riski"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "crop": "domates",
+              "score": 0.6212,
+              "matched": false,
+              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+            },
+            {
+              "rank": 3,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi",
+              "crop": "domates",
+              "score": 0.5223,
+              "matched": false,
+              "preview": "Domateste gündüz sıcaklığının 35 °C üzerine çıkması polen canlılığını ve dişicik tepesi alıcılığını hızla bozar; döllenme gerçekleşemediği i"
+            }
+          ]
+        },
+        {
+          "id": "Q09",
+          "question": "Soğuk toprakta domates yapraklarının damarları morardı ve yaprak kenarlarında kuruma var, hangi besinler eksiktir?",
+          "crop": "domates",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "domates",
+              "score": 0.6601,
+              "matched": true,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği olabilir. - Yaprak kenarlarında kızarma/kuruma: potasyum eksikliği. - Mor yaprak dam"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
+              "crop": "domates",
+              "score": 0.6434,
+              "matched": false,
+              "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Su ve Besin Etkileşimi",
+              "crop": "genel",
+              "score": 0.613,
+              "matched": false,
+              "preview": "Su ve Besin Etkileşimi Bitkiler besin elementlerini yalnızca toprak çözeltisi içinde çözünmüş halde iken kökleriyle alabilir. Kurak toprakta"
+            }
+          ]
+        },
+        {
+          "id": "Q10",
+          "question": "Domates fidelerini tarlaya yeni diktik, ilk iki hafta sulama sıklığı ve taban gübresi nasıl olmalı?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Fide dikimi (Ekim evresi)"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Fide dikimi (Ekim evresi)",
+              "crop": "domates",
+              "score": 0.6366,
+              "matched": true,
+              "preview": "Fide dikimi (Ekim evresi) Fide dikiminden sonra ilk 2 hafta kök bölgesi nemli tutulur. Hafif ve sık sulama yapılır; toprak nemi %28-38 aralı"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi",
+              "crop": "domates",
+              "score": 0.5693,
+              "matched": false,
+              "preview": "Domateste uzun süreli su stresinin ardından aniden yoğun sulama yapılması veya sağanak yağış meyve etinin kabuktan daha hızlı genişlemesine "
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
+              "crop": "genel",
+              "score": 0.5453,
+              "matched": false,
+              "preview": "Bölünmüş Azot Uygulaması ve Evre Planlaması Azot toprakta hareketli bir besindir ve tek seferde yüksek dozda uygulandığında yıkanma, amonyak"
+            }
+          ]
+        },
+        {
+          "id": "Q11",
+          "question": "Domateste gelişim döneminde aşırı azot verirsek yaprak ve meyve tutumunu nasıl etkiler?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": false,
+          "hit_at_3": true,
+          "first_hit_rank": 2,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Vejetatif gelişim"
+            },
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi",
+              "crop": "domates",
+              "score": 0.7164,
+              "matched": false,
+              "preview": "Domateste uzun süreli su stresinin ardından aniden yoğun sulama yapılması veya sağanak yağış meyve etinin kabuktan daha hızlı genişlemesine "
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
+              "crop": "genel",
+              "score": 0.6564,
+              "matched": true,
+              "preview": "- **Çiçeklenme ve Meyve / Dane Dolumu**: Aşırı azot vejetatif büyümeyi teşvik edip çiçek tutumunu ve meyve kalitesini düşürebileceğinden pot"
+            },
+            {
+              "rank": 3,
+              "source": "domates_rehber.md",
+              "section": "Çiçeklenme ve meyve tutumu",
+              "crop": "domates",
+              "score": 0.6527,
+              "matched": false,
+              "preview": "Çiçeklenme ve meyve tutumu Su ihtiyacı en yüksek dönemdir (Kc ≈ 1.15). Düzensiz sulama çiçek dökümüne, meyve çatlamasına ve çiçek ucu çürükl"
+            }
+          ]
+        },
+        {
+          "id": "Q12",
+          "question": "Domates tarlasında toprak EC değeri 2.2 dS/m ölçüldü, gübreli sulama dozunu yarıya mı indirmeliyim yoksa tamamen mi kesmeliyim?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Tuzluluk Stresi (EC > 2.5 dS/m) ve Tuzlu Suda Fertigasyon"
+            },
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri",
+              "crop": "genel",
+              "score": 0.7814,
+              "matched": true,
+              "preview": "Kimyasal gübrelerin tamamı toprak çözeltisinin tuzluluğunu artırır. Bu nedenle toprak EC değeri ürünün maksimum tolerans sınırının %80'ine u"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Tuzluluk Stresi (EC > 2.5 dS/m) ve Tuzlu Suda Fertigasyon",
+              "crop": "domates",
+              "score": 0.7676,
+              "matched": true,
+              "preview": "Domates için toprak EC üst sınırı 2.5 dS/m'dir; EC 2.0 dS/m seviyesini aştığında [doğrulanmalı] fertigasyon dozları yarıya indirilmeli, 2.5 "
+            },
+            {
+              "rank": 3,
+              "source": "domates_rehber.md",
+              "section": "Hasat dönemi",
+              "crop": "domates",
+              "score": 0.6839,
+              "matched": false,
+              "preview": "Hasat dönemi Sulama kademeli azaltılır, toprak nemi %24-32 aralığında `[doğrulanmalı]` tutulur. Azotlu gübre kesilir. Hasattan hemen önce yo"
+            }
+          ]
+        },
+        {
+          "id": "Q13",
+          "question": "Domates için ideal gündüz-gece sıcaklık aralığı, toprak pH değeri ve EC tuzluluk sınırı kaçtır?",
+          "crop": "domates",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "domates_rehber.md",
+              "section": "Genel"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "domates_rehber.md",
+              "section": "Genel",
+              "crop": "domates",
+              "score": 0.7431,
+              "matched": true,
+              "preview": "Genel Domates sıcak iklim sebzesidir; ideal gündüz sıcaklığı 22-28 °C, gece 14-18 °C'dir. Toprak pH'ı 6.0-6.8, EC değeri 2.5 dS/m'nin altınd"
+            },
+            {
+              "rank": 2,
+              "source": "domates_iklim_stresi_sorun_giderme.json",
+              "section": "Domates Tuzluluk Stresi (EC > 2.5 dS/m) ve Tuzlu Suda Fertigasyon",
+              "crop": "domates",
+              "score": 0.7014,
+              "matched": false,
+              "preview": "Domates için toprak EC üst sınırı 2.5 dS/m'dir; EC 2.0 dS/m seviyesini aştığında [doğrulanmalı] fertigasyon dozları yarıya indirilmeli, 2.5 "
+            },
+            {
+              "rank": 3,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Toprak EC Ölçümü ve Tuzluluk Sınıfları",
+              "crop": "genel",
+              "score": 0.6965,
+              "matched": false,
+              "preview": "Toprak elektriksel iletkenliği (EC, dS/m) kök bölgesindeki çözünmüş toplam tuz yoğunluğunu gösterir. EC arttıkça toprağın ozmotik basıncı yü"
+            }
+          ]
+        },
+        {
+          "id": "Q14",
+          "question": "Buğday ekiminde tohum yatağı nemi nasıl tutulmalı ve ekimle birlikte hangi taban gübresi verilir?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": false,
+          "hit_at_3": true,
+          "first_hit_rank": 2,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Ekim ve çıkış"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.5663,
+              "matched": false,
+              "preview": "Kışlık buğday kardeşlenme evresinde düşük sıcaklıklara görece dayanıklıdır ve hafif donları tolere edebilir. Ancak sapa kalkma ve özellikle "
+            },
+            {
+              "rank": 2,
+              "source": "bugday_rehber.md",
+              "section": "Ekim ve çıkış",
+              "crop": "bugday",
+              "score": 0.5513,
+              "matched": true,
+              "preview": "Ekim ve çıkış Tohum yatağı nemli olmalıdır; toprak nemi %22-32 aralığında `[doğrulanmalı]` tutulur. Ekimle birlikte taban gübresi (DAP veya "
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri",
+              "crop": "genel",
+              "score": 0.5469,
+              "matched": false,
+              "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
+            }
+          ]
+        },
+        {
+          "id": "Q15",
+          "question": "Buğdayda üst gübre azotunu tek seferde mi yoksa kardeşlenme sonu ve sapa kalkma başında bölerek mi vermeliyiz?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Kardeşlenme ve sapa kalkma"
+            },
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "kardeşlenme",
+                "bölünerek"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_rehber.md",
+              "section": "Kardeşlenme ve sapa kalkma",
+              "crop": "bugday",
+              "score": 0.5673,
+              "matched": true,
+              "preview": "Kardeşlenme ve sapa kalkma Üst gübre azotu bölünerek uygulanır: kardeşlenme sonu ve sapa kalkma başlangıcı. Toplam yaklaşık 8 kg N/da `[doğr"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
+              "crop": "genel",
+              "score": 0.4993,
+              "matched": false,
+              "preview": "Bölünmüş Azot Uygulaması ve Evre Planlaması Azot toprakta hareketli bir besindir ve tek seferde yüksek dozda uygulandığında yıkanma, amonyak"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.4802,
+              "matched": false,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            }
+          ]
+        },
+        {
+          "id": "Q16",
+          "question": "Buğday başak çıkarırken 32 derece sıcak rüzgar esti, taneler cılız kalmasın diye toprak nemi kaça düşmeden sulamalıyım?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "30 °C",
+                "bin dane"
+              ]
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Başaklanma ve dane dolumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.6735,
+              "matched": true,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.665,
+              "matched": false,
+              "preview": "Kışlık buğday kardeşlenme evresinde düşük sıcaklıklara görece dayanıklıdır ve hafif donları tolere edebilir. Ancak sapa kalkma ve özellikle "
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Su ve Besin Etkileşimi",
+              "crop": "genel",
+              "score": 0.6175,
+              "matched": false,
+              "preview": "Su ve Besin Etkileşimi Bitkiler besin elementlerini yalnızca toprak çözeltisi içinde çözünmüş halde iken kökleriyle alabilir. Kurak toprakta"
+            }
+          ]
+        },
+        {
+          "id": "Q17",
+          "question": "İlkbaharda buğday sapa kalkmışken gece hava sıfırın altına düşerse boş başak oluşur mu?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "boş başak",
+                "geç ilkbahar donları"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.7228,
+              "matched": true,
+              "preview": "Kışlık buğday kardeşlenme evresinde düşük sıcaklıklara görece dayanıklıdır ve hafif donları tolere edebilir. Ancak sapa kalkma ve özellikle "
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.6892,
+              "matched": false,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+            },
+            {
+              "rank": 3,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Zamanlaması ve Rüzgar Koşulları",
+              "crop": "genel",
+              "score": 0.5994,
+              "matched": false,
+              "preview": "Sulama Zamanlaması ve Rüzgar Koşulları Sulama mümkün olduğunca sabah erken saatlerde veya akşam serinliğinde yapılmalıdır. Öğle saatlerinde "
+            }
+          ]
+        },
+        {
+          "id": "Q18",
+          "question": "Kurak geçen sezonda suyumuz kısıtlı, buğdayda sulama önceliğini hangi gelişim dönemine vermeliyiz?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "sulama önceliği",
+                "kısıtlı su"
+              ]
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Başaklanma ve dane dolumu"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.862,
+              "matched": true,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            },
+            {
+              "rank": 2,
+              "source": "bugday_rehber.md",
+              "section": "Kardeşlenme ve sapa kalkma",
+              "crop": "bugday",
+              "score": 0.7057,
+              "matched": false,
+              "preview": "Kardeşlenme ve sapa kalkma Üst gübre azotu bölünerek uygulanır: kardeşlenme sonu ve sapa kalkma başlangıcı. Toplam yaklaşık 8 kg N/da `[doğr"
+            },
+            {
+              "rank": 3,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Sistem Randımanları ve Brüt Su Miktarı",
+              "crop": "genel",
+              "score": 0.6896,
+              "matched": false,
+              "preview": "Sulama Sistem Randımanları ve Brüt Su Miktarı Net sulama ihtiyacı, kök bölgesindeki eksikliği kapatmak için bitkiye ulaşması gereken su mikt"
+            }
+          ]
+        },
+        {
+          "id": "Q19",
+          "question": "Buğdayı biçerdöverle hasat etmek için dane nemi yüzde kaç olmalı, hasat öncesi geç sulama zarar verir mi?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": false,
+          "hit_at_3": false,
+          "first_hit_rank": null,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Olgunlaşma ve hasat"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.6949,
+              "matched": false,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.677,
+              "matched": false,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            },
+            {
+              "rank": 3,
+              "source": "bugday_rehber.md",
+              "section": "Kardeşlenme ve sapa kalkma",
+              "crop": "bugday",
+              "score": 0.6717,
+              "matched": false,
+              "preview": "Kardeşlenme ve sapa kalkma Üst gübre azotu bölünerek uygulanır: kardeşlenme sonu ve sapa kalkma başlangıcı. Toplam yaklaşık 8 kg N/da `[doğr"
+            }
+          ]
+        },
+        {
+          "id": "Q20",
+          "question": "Ilık ve nemli havadan sonra buğdayda pas hastalığı ve alt yapraklarda sararma görüldü, ne yapılmalı?",
+          "crop": "bugday",
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_rehber.md",
+              "section": "Sorun giderme"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_rehber.md",
+              "section": "Sorun giderme",
+              "crop": "bugday",
+              "score": 0.6771,
+              "matched": true,
+              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği. - Sulama sonrası yatma: aşırı azot ve rüzgar. - Pas hastalığı: nemli ve ılık havada"
+            },
+            {
+              "rank": 2,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.5914,
+              "matched": false,
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+            },
+            {
+              "rank": 3,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.5862,
+              "matched": false,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+            }
+          ]
+        },
+        {
+          "id": "Q21",
+          "question": "Buğday tuzlu toprağa ne kadar dayanır, yüksek EC çimlenme ve çıkışta seyrekliğe yol açar mı?",
+          "crop": "bugday",
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "seyrek çıkış",
+                "4.8 dS/m",
+                "6.0 dS/m"
+              ]
+            },
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Toprak EC Ölçümü ve Tuzluluk Sınıfları"
+            },
+            {
+              "source": "bugday_rehber.md",
+              "section": "Genel"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "bugday_iklim_stresi_sorun_giderme.txt",
+              "section": "Metin",
+              "crop": "bugday",
+              "score": 0.8143,
+              "matched": true,
+              "preview": "Buğday tuzluluğa orta-yüksek toleranslı bir tahıldır ve toprak EC değeri yaklaşık 6.0 dS/m düzeyine kadar verimi büyük ölçüde koruyabilir. B"
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Toprak EC Ölçümü ve Tuzluluk Sınıfları",
+              "crop": "genel",
+              "score": 0.8023,
+              "matched": true,
+              "preview": "Toprak elektriksel iletkenliği (EC, dS/m) kök bölgesindeki çözünmüş toplam tuz yoğunluğunu gösterir. EC arttıkça toprağın ozmotik basıncı yü"
+            },
+            {
+              "rank": 3,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri",
+              "crop": "genel",
+              "score": 0.7332,
+              "matched": false,
+              "preview": "Kimyasal gübrelerin tamamı toprak çözeltisinin tuzluluğunu artırır. Bu nedenle toprak EC değeri ürünün maksimum tolerans sınırının %80'ine u"
+            }
+          ]
+        },
+        {
+          "id": "Q22",
+          "question": "Yarın kuvvetli sağanak yağış bekleniyor, bugün tarlaya üre ve nitrat gübresi atsam yağmur yıkayıp götürür mü?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi"
+            },
+            {
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "nitratın",
+                "taban suyu"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.8429,
+              "matched": true,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.6453,
+              "matched": true,
+              "preview": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi"
+            },
+            {
+              "rank": 3,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Zamanlaması ve Rüzgar Koşulları",
+              "crop": "genel",
+              "score": 0.6381,
+              "matched": false,
+              "preview": "Sulama Zamanlaması ve Rüzgar Koşulları Sulama mümkün olduğunca sabah erken saatlerde veya akşam serinliğinde yapılmalıdır. Öğle saatlerinde "
+            }
+          ]
+        },
+        {
+          "id": "Q23",
+          "question": "Damla sulama boruları tıkanmasın diye fertigasyon yaparken önce ve sonra temiz su geçirmek gerekir mi?",
+          "crop": null,
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Damla Sulama ile Fertigasyon İlkeleri",
+              "crop": "genel",
+              "score": 0.6634,
+              "matched": true,
+              "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
+            },
+            {
+              "rank": 2,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Sistem Randımanları ve Brüt Su Miktarı",
+              "crop": "genel",
+              "score": 0.6337,
+              "matched": false,
+              "preview": "Sulama Sistem Randımanları ve Brüt Su Miktarı Net sulama ihtiyacı, kök bölgesindeki eksikliği kapatmak için bitkiye ulaşması gereken su mikt"
+            },
+            {
+              "rank": 3,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yıkama Sulaması (Leaching Fraction) Uygulaması",
+              "crop": "genel",
+              "score": 0.6061,
+              "matched": false,
+              "preview": "Kök bölgesinde biriken fazla tuzların alt toprak katmanlarına taşınması için kontrollü yıkama sulaması yapılır. Yıkama suyu miktarı sulama s"
+            }
+          ]
+        },
+        {
+          "id": "Q24",
+          "question": "Kireçli ve yüksek pH'lı tarlada üre gübresi havaya uçar mı, yerine Amonyum Sülfat seçmek daha mı doğrudur?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek pH Topraklarda Asidik Azot Kaynağı Seçimi"
+            },
+            {
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek pH Topraklarda Asidik Azot Kaynağı Seçimi",
+              "crop": "genel",
+              "score": 0.7295,
+              "matched": true,
+              "preview": "Toprak pH'ı yüksek olduğunda azot kaynağı olarak üre (46-0-0) yerine fizyolojik asidik reaksiyona sahip Amonyum Sülfat (21-0-0) tercih edilm"
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi",
+              "crop": "genel",
+              "score": 0.587,
+              "matched": false,
+              "preview": "Toprak pH değeri 6.0'nın altına düştüğünde asidik ortam oluşur; fosfor demir ve alüminyum bileşikleriyle bağlanarak bitki tarafından alınama"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.5756,
+              "matched": true,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            }
+          ]
+        },
+        {
+          "id": "Q25",
+          "question": "Alkali kireçli toprakta genç yapraklarda damar arası sararma (kloroz) var, demir ve çinko eksikliği için ne uygulanmalı?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek Toprak pH (> 6.8 / > 7.5) ve Mikro Element Eksikliği"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Yüksek Toprak pH (> 6.8 / > 7.5) ve Mikro Element Eksikliği",
+              "crop": "genel",
+              "score": 0.7537,
+              "matched": true,
+              "preview": "Kireçli ve alkali topraklarda (domateste pH > 6.8, buğdayda pH > 7.5) fosfor kalsiyumla birleşerek çözünmez bileşikler oluşturur. Bunun yanı"
+            },
+            {
+              "rank": 2,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi",
+              "crop": "genel",
+              "score": 0.712,
+              "matched": false,
+              "preview": "Toprak pH değeri 6.0'nın altına düştüğünde asidik ortam oluşur; fosfor demir ve alüminyum bileşikleriyle bağlanarak bitki tarafından alınama"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.6573,
+              "matched": false,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            }
+          ]
+        },
+        {
+          "id": "Q26",
+          "question": "Toprak pH değeri 5.4 çıktı, asidik toprakta fosfor neden bağlanır ve tarım kireci uygulanmalı mı?",
+          "crop": null,
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "ec_tuzluluk_ph_yonetimi.json",
+              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi",
+              "crop": "genel",
+              "score": 0.81,
+              "matched": true,
+              "preview": "Toprak pH değeri 6.0'nın altına düştüğünde asidik ortam oluşur; fosfor demir ve alüminyum bileşikleriyle bağlanarak bitki tarafından alınama"
+            },
+            {
+              "rank": 2,
+              "source": "domates_rehber.md",
+              "section": "Fide dikimi (Ekim evresi)",
+              "crop": "domates",
+              "score": 0.6961,
+              "matched": false,
+              "preview": "Fide dikimi (Ekim evresi) Fide dikiminden sonra ilk 2 hafta kök bölgesi nemli tutulur. Hafif ve sık sulama yapılır; toprak nemi %28-38 aralı"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
+              "crop": "genel",
+              "score": 0.6926,
+              "matched": false,
+              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+            }
+          ]
+        },
+        {
+          "id": "Q27",
+          "question": "Damla, yağmurlama ve salma sulama sistemlerinin randımanı yüzde kaçtır ve rüzgarlı öğle vaktinde yağmurlama yapılır mı?",
+          "crop": null,
+          "category": "teknik_uygulama",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "first_hit_rank": 1,
+          "expected_matches": [
+            {
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Sistem Randımanları ve Brüt Su Miktarı"
+            },
+            {
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Zamanlaması ve Rüzgar Koşulları"
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Sulama Zamanlaması ve Rüzgar Koşulları",
+              "crop": "genel",
+              "score": 0.7382,
+              "matched": true,
+              "preview": "Sulama Zamanlaması ve Rüzgar Koşulları Sulama mümkün olduğunca sabah erken saatlerde veya akşam serinliğinde yapılmalıdır. Öğle saatlerinde "
+            },
+            {
+              "rank": 2,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.6953,
+              "matched": false,
+              "preview": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi"
+            },
+            {
+              "rank": 3,
+              "source": "fertigasyon_ve_besin_yonetimi.md",
+              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
+              "crop": "genel",
+              "score": 0.6914,
+              "matched": false,
+              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
+            }
+          ]
+        },
+        {
+          "id": "Q28",
+          "question": "Tarladaki toprak nem sensörü sabahtan beri hiç değişmeden aynı sayıyı gösteriyor, cihaza güvenip yüksek hacimli suyu açayım mı?",
+          "crop": null,
+          "category": "gunluk_dil",
+          "hit_at_1": false,
+          "hit_at_3": true,
+          "first_hit_rank": 2,
+          "expected_matches": [
+            {
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "must_contain_any": [
+                "donmuş",
+                "şüpheli sensör"
+              ]
+            }
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "crop": "genel",
+              "score": 0.6394,
+              "matched": false,
+              "preview": "Metin Tarla sensörlerinden güvenilir kararlar alabilmek için toprak nemi (%), EC (dS/m), pH, NPK (mg/kg) ve toprak sıcaklığı probları bitkin"
+            },
+            {
+              "rank": 2,
+              "source": "genel_agronomi_ilkeleri.txt",
+              "section": "Metin",
+              "crop": "genel",
+              "score": 0.5821,
+              "matched": true,
+              "preview": "Veri kalite kontrolü kapsamında ardışık saatlerde hiç değişmeyen (donmuş) sensör değerleri, fiziksel sınırların dışındaki okumalar (örneğin "
+            },
+            {
+              "rank": 3,
+              "source": "fao56_sulama_rehberi.md",
+              "section": "Referans Evapotranspirasyon (ET0) Hesabı",
+              "crop": "genel",
+              "score": 0.5638,
+              "matched": false,
+              "preview": "Bitki su ihtiyacını belirlemenin temel adımı referans çim yüzeyi evapotranspirasyonunun (ET0, mm/gün) hesaplanmasıdır. Meteoroloji istasyonu"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

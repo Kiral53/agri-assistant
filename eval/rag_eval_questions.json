@@ -1,0 +1,410 @@
+[
+  {
+    "id": "Q01",
+    "question": "Hasada yakın domatesler çatlıyor, sulamayı nasıl ayarlamalıyım?",
+    "crop": "domates",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "domates_iklim_stresi_sorun_giderme.json",
+        "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi"
+      },
+      {
+        "source": "domates_rehber.md",
+        "section": "Hasat dönemi"
+      }
+    ]
+  },
+  {
+    "id": "Q02",
+    "question": "Domates meyvelerinin dibinde siyah çürük lekeler oluşuyor, sebebi nedir ve nasıl önlenir?",
+    "crop": "domates",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "domates_iklim_stresi_sorun_giderme.json",
+        "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)"
+      },
+      {
+        "source": "domates_rehber.md",
+        "section": "Sorun giderme"
+      },
+      {
+        "source": "domates_rehber.md",
+        "section": "Çiçeklenme ve meyve tutumu"
+      }
+    ]
+  },
+  {
+    "id": "Q03",
+    "question": "Fırtına ve sağanak yağmurdan sonra buğdayda yatma oluyor, azotlu gübreyi fazla mı kaçırdık?",
+    "crop": "bugday",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "bugday_iklim_stresi_sorun_giderme.txt",
+        "section": "Metin",
+        "must_contain_any": ["yatma", "lodging"]
+      },
+      {
+        "source": "bugday_rehber.md",
+        "section": "Sorun giderme"
+      }
+    ]
+  },
+  {
+    "id": "Q04",
+    "question": "Domates fidelerinin alt yapraklarında sararma başladı, hangi besin eksik olabilir?",
+    "crop": "domates",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "domates_rehber.md",
+        "section": "Sorun giderme"
+      }
+    ]
+  },
+  {
+    "id": "Q05",
+    "question": "Toprakta aşırı tuzluluk çıktı, gübrelemeyi kesip tuzu kök bölgesinden aşağı yıkamak için ne yapmalıyım?",
+    "crop": null,
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "ec_tuzluluk_ph_yonetimi.json",
+        "section": "Yıkama Sulaması (Leaching Fraction) Uygulaması"
+      },
+      {
+        "source": "ec_tuzluluk_ph_yonetimi.json",
+        "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri"
+      }
+    ]
+  },
+  {
+    "id": "Q06",
+    "question": "Kavurucu öğle sıcaklarında domates çiçekleri tutmuyor hep dökülüyor, hangi saatte sulama yapmalıyım?",
+    "crop": "domates",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "domates_iklim_stresi_sorun_giderme.json",
+        "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi"
+      },
+      {
+        "source": "domates_rehber.md",
+        "section": "Çiçeklenme ve meyve tutumu"
+      }
+    ]
+  },
+  {
+    "id": "Q07",
+    "question": "Geceleri hava çok serinliyor, domatesler kedi yüzü gibi yamuk ve çekirdeksiz çıkıyor, neden?",
+    "crop": "domates",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "domates_iklim_stresi_sorun_giderme.json",
+        "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı"
+      }
+    ]
+  },
+  {
+    "id": "Q08",
+    "question": "Bu gece kırağı ve don bekleniyor, yeni diktiğimiz genç domates fidelerini soğuktan nasıl koruruz?",
+    "crop": "domates",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "domates_iklim_stresi_sorun_giderme.json",
+        "section": "Domates Don Riski ve Soğuk Zararı Önlemleri"
+      }
+    ]
+  },
+  {
+    "id": "Q09",
+    "question": "Soğuk toprakta domates yapraklarının damarları morardı ve yaprak kenarlarında kuruma var, hangi besinler eksiktir?",
+    "crop": "domates",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "domates_rehber.md",
+        "section": "Sorun giderme"
+      }
+    ]
+  },
+  {
+    "id": "Q10",
+    "question": "Domates fidelerini tarlaya yeni diktik, ilk iki hafta sulama sıklığı ve taban gübresi nasıl olmalı?",
+    "crop": "domates",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "domates_rehber.md",
+        "section": "Fide dikimi (Ekim evresi)"
+      }
+    ]
+  },
+  {
+    "id": "Q11",
+    "question": "Domateste gelişim döneminde aşırı azot verirsek yaprak ve meyve tutumunu nasıl etkiler?",
+    "crop": "domates",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "domates_rehber.md",
+        "section": "Vejetatif gelişim"
+      },
+      {
+        "source": "fertigasyon_ve_besin_yonetimi.md",
+        "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması"
+      }
+    ]
+  },
+  {
+    "id": "Q12",
+    "question": "Domates tarlasında toprak EC değeri 2.2 dS/m ölçüldü, gübreli sulama dozunu yarıya mı indirmeliyim yoksa tamamen mi kesmeliyim?",
+    "crop": "domates",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "domates_iklim_stresi_sorun_giderme.json",
+        "section": "Domates Tuzluluk Stresi (EC > 2.5 dS/m) ve Tuzlu Suda Fertigasyon"
+      },
+      {
+        "source": "ec_tuzluluk_ph_yonetimi.json",
+        "section": "Fertigasyon Durdurma ve Doz Azaltma Eşikleri"
+      }
+    ]
+  },
+  {
+    "id": "Q13",
+    "question": "Domates için ideal gündüz-gece sıcaklık aralığı, toprak pH değeri ve EC tuzluluk sınırı kaçtır?",
+    "crop": "domates",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "domates_rehber.md",
+        "section": "Genel"
+      }
+    ]
+  },
+  {
+    "id": "Q14",
+    "question": "Buğday ekiminde tohum yatağı nemi nasıl tutulmalı ve ekimle birlikte hangi taban gübresi verilir?",
+    "crop": "bugday",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "bugday_rehber.md",
+        "section": "Ekim ve çıkış"
+      }
+    ]
+  },
+  {
+    "id": "Q15",
+    "question": "Buğdayda üst gübre azotunu tek seferde mi yoksa kardeşlenme sonu ve sapa kalkma başında bölerek mi vermeliyiz?",
+    "crop": "bugday",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "bugday_rehber.md",
+        "section": "Kardeşlenme ve sapa kalkma"
+      },
+      {
+        "source": "bugday_iklim_stresi_sorun_giderme.txt",
+        "section": "Metin",
+        "must_contain_any": ["kardeşlenme", "bölünerek"]
+      }
+    ]
+  },
+  {
+    "id": "Q16",
+    "question": "Buğday başak çıkarırken 32 derece sıcak rüzgar esti, taneler cılız kalmasın diye toprak nemi kaça düşmeden sulamalıyım?",
+    "crop": "bugday",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "bugday_iklim_stresi_sorun_giderme.txt",
+        "section": "Metin",
+        "must_contain_any": ["30 °C", "bin dane"]
+      },
+      {
+        "source": "bugday_rehber.md",
+        "section": "Başaklanma ve dane dolumu"
+      }
+    ]
+  },
+  {
+    "id": "Q17",
+    "question": "İlkbaharda buğday sapa kalkmışken gece hava sıfırın altına düşerse boş başak oluşur mu?",
+    "crop": "bugday",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "bugday_iklim_stresi_sorun_giderme.txt",
+        "section": "Metin",
+        "must_contain_any": ["boş başak", "geç ilkbahar donları"]
+      }
+    ]
+  },
+  {
+    "id": "Q18",
+    "question": "Kurak geçen sezonda suyumuz kısıtlı, buğdayda sulama önceliğini hangi gelişim dönemine vermeliyiz?",
+    "crop": "bugday",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "bugday_iklim_stresi_sorun_giderme.txt",
+        "section": "Metin",
+        "must_contain_any": ["sulama önceliği", "kısıtlı su"]
+      },
+      {
+        "source": "bugday_rehber.md",
+        "section": "Başaklanma ve dane dolumu"
+      }
+    ]
+  },
+  {
+    "id": "Q19",
+    "question": "Buğdayı biçerdöverle hasat etmek için dane nemi yüzde kaç olmalı, hasat öncesi geç sulama zarar verir mi?",
+    "crop": "bugday",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "bugday_rehber.md",
+        "section": "Olgunlaşma ve hasat"
+      }
+    ]
+  },
+  {
+    "id": "Q20",
+    "question": "Ilık ve nemli havadan sonra buğdayda pas hastalığı ve alt yapraklarda sararma görüldü, ne yapılmalı?",
+    "crop": "bugday",
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "bugday_rehber.md",
+        "section": "Sorun giderme"
+      }
+    ]
+  },
+  {
+    "id": "Q21",
+    "question": "Buğday tuzlu toprağa ne kadar dayanır, yüksek EC çimlenme ve çıkışta seyrekliğe yol açar mı?",
+    "crop": "bugday",
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "bugday_iklim_stresi_sorun_giderme.txt",
+        "section": "Metin",
+        "must_contain_any": ["seyrek çıkış", "4.8 dS/m", "6.0 dS/m"]
+      },
+      {
+        "source": "ec_tuzluluk_ph_yonetimi.json",
+        "section": "Toprak EC Ölçümü ve Tuzluluk Sınıfları"
+      },
+      {
+        "source": "bugday_rehber.md",
+        "section": "Genel"
+      }
+    ]
+  },
+  {
+    "id": "Q22",
+    "question": "Yarın kuvvetli sağanak yağış bekleniyor, bugün tarlaya üre ve nitrat gübresi atsam yağmur yıkayıp götürür mü?",
+    "crop": null,
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "fertigasyon_ve_besin_yonetimi.md",
+        "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi"
+      },
+      {
+        "source": "genel_agronomi_ilkeleri.txt",
+        "section": "Metin",
+        "must_contain_any": ["nitratın", "taban suyu"]
+      }
+    ]
+  },
+  {
+    "id": "Q23",
+    "question": "Damla sulama boruları tıkanmasın diye fertigasyon yaparken önce ve sonra temiz su geçirmek gerekir mi?",
+    "crop": null,
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "fertigasyon_ve_besin_yonetimi.md",
+        "section": "Damla Sulama ile Fertigasyon İlkeleri"
+      }
+    ]
+  },
+  {
+    "id": "Q24",
+    "question": "Kireçli ve yüksek pH'lı tarlada üre gübresi havaya uçar mı, yerine Amonyum Sülfat seçmek daha mı doğrudur?",
+    "crop": null,
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "ec_tuzluluk_ph_yonetimi.json",
+        "section": "Yüksek pH Topraklarda Asidik Azot Kaynağı Seçimi"
+      },
+      {
+        "source": "fertigasyon_ve_besin_yonetimi.md",
+        "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri"
+      }
+    ]
+  },
+  {
+    "id": "Q25",
+    "question": "Alkali kireçli toprakta genç yapraklarda damar arası sararma (kloroz) var, demir ve çinko eksikliği için ne uygulanmalı?",
+    "crop": null,
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "ec_tuzluluk_ph_yonetimi.json",
+        "section": "Yüksek Toprak pH (> 6.8 / > 7.5) ve Mikro Element Eksikliği"
+      }
+    ]
+  },
+  {
+    "id": "Q26",
+    "question": "Toprak pH değeri 5.4 çıktı, asidik toprakta fosfor neden bağlanır ve tarım kireci uygulanmalı mı?",
+    "crop": null,
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "ec_tuzluluk_ph_yonetimi.json",
+        "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi"
+      }
+    ]
+  },
+  {
+    "id": "Q27",
+    "question": "Damla, yağmurlama ve salma sulama sistemlerinin randımanı yüzde kaçtır ve rüzgarlı öğle vaktinde yağmurlama yapılır mı?",
+    "crop": null,
+    "category": "teknik_uygulama",
+    "expected_matches": [
+      {
+        "source": "fao56_sulama_rehberi.md",
+        "section": "Sulama Sistem Randımanları ve Brüt Su Miktarı"
+      },
+      {
+        "source": "fao56_sulama_rehberi.md",
+        "section": "Sulama Zamanlaması ve Rüzgar Koşulları"
+      }
+    ]
+  },
+  {
+    "id": "Q28",
+    "question": "Tarladaki toprak nem sensörü sabahtan beri hiç değişmeden aynı sayıyı gösteriyor, cihaza güvenip yüksek hacimli suyu açayım mı?",
+    "crop": null,
+    "category": "gunluk_dil",
+    "expected_matches": [
+      {
+        "source": "genel_agronomi_ilkeleri.txt",
+        "section": "Metin",
+        "must_contain_any": ["donmuş", "şüpheli sensör"]
+      }
+    ]
+  }
+]
