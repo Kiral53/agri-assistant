@@ -7,14 +7,19 @@ gün gün paralel simüle eder ve karşılaştırır:
   2. Sabit Takvim Yaklaşımı (`FixedScheduleConfig`): Toprak nemine, yağış tahminine veya EC sınırına
      bakmaksızın sabit gün aralıklarıyla sabit miktarda su ve gübre uygular.
 
+İşaret kuralı (tüm karşılaştırmalarda tek): fark = ajan - takvim. Pozitif fark ajanın daha fazla
+su/gübre/gün değeri ürettiği, negatif fark daha az ürettiği anlamına gelir; olumlu/olumsuz yorum
+her metrik için ayrı "Yön / Yorum" sütununda dürüstçe belirtilir.
+
 Çıktılar (`BenchmarkResult`):
-  * Toplam su kullanımı (net/brüt mm ve toplam m³), sulama sayısı ve tasarruf oranı (%)
+  * Toplam su kullanımı (net/brüt mm ve toplam m³), sulama sayısı ve yüzde farkı
   * Toplam saf NPK ve ticari gübre kullanımı (kg/da ve toplam kg), gübreleme sayısı
   * Su stresi (kritik nem altı gün, hedef aralık dışı gün, entegre nem sapması, drenaj kaybı)
   * Günlük adım/karar farkları (`DayComparison`), özet tablo, grafik serileri, SVG grafik ve Markdown raporu.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
@@ -94,15 +99,40 @@ def build_weather_sequence(days: int, profile: str = "degisken") -> List[Weather
     return [pattern[i % len(pattern)] for i in range(days)]
 
 
+FAO56_CITATION = (
+    "Allen, R.G., Pereira, L.S., Raes, D., Smith, M. (1998). Crop evapotranspiration - Guidelines for "
+    "computing crop water requirements. FAO Irrigation and Drainage Paper 56, FAO, Roma."
+)
+
+# Takvim doz türetiminde kullanılan, mevsimlik ortalama referans ET0 varsayımı (mm/gün).
+# Bu değerler FAO-56 tarafından önerilen sabitler DEĞİL; orta enlem yaz/ilkbahar için kaba, kullanıcı
+# tarafından değiştirilebilir varsayımlardır (bkz. `reference_et0_mm_day`).
+DEFAULT_REFERENCE_ET0_MM_DAY: Dict[str, float] = {"domates": 5.5, "bugday": 4.5}
+DEFAULT_IRRIGATION_INTERVAL_DAYS: Dict[str, int] = {"domates": 3, "bugday": 5}
+DEFAULT_FERTILIZATION_INTERVAL_DAYS: Dict[str, int] = {"domates": 6, "bugday": 8}
+
+
 @dataclass(frozen=True)
 class FixedScheduleConfig:
-    """Klasik sabit takvim sulama ve gübreleme kuralları."""
+    """Klasik sabit takvim sulama ve gübreleme kuralları.
+
+    `source="fao56_derived"` ise (`for_crop` ile üretilmişse) sulama dozu FAO-56 yaklaşımıyla
+    türetilmiştir: net doz = aralık × Kc × ET0_ref, brüt doz = net / randıman. Sabit takvim, FAO-56'nın
+    önerdiği bir çizelge DEĞİL; FAO-56 su ihtiyacına dayanan tipik bir "sabit aralık / sabit doz"
+    çiftçi uygulamasıdır ve toprak nemi ya da yağışa göre uyarlanmaz. `source="user_defined"` ise
+    değerler kullanıcıya aittir ve FAO-56 ile ilişkilendirilmez.
+    """
     irrigation_interval_days: int = 3
     irrigation_gross_mm: float = 28.0
     fertilization_interval_days: int = 7
     fertilizer_npk_kg_da: Tuple[float, float, float] = (2.5, 1.5, 4.0)  # saf N, P2O5, K2O (kg/da)
     start_with_irrigation: bool = True
     start_with_fertilization: bool = True
+    source: Literal["fao56_derived", "user_defined"] = "user_defined"
+    references: Tuple[str, ...] = ()
+    assumptions: Tuple[str, ...] = (
+        "Kullanıcı tanımlı sabit takvim: dozlar FAO-56'dan türetilmemiştir; referans/gerekçe kullanıcıya aittir.",
+    )
 
     def __post_init__(self) -> None:
         if self.irrigation_interval_days < 1 or self.fertilization_interval_days < 1:
@@ -110,25 +140,87 @@ class FixedScheduleConfig:
         if self.irrigation_gross_mm < 0 or min(self.fertilizer_npk_kg_da) < 0:
             raise ValueError("Sabit takvim dozları negatif olamaz")
 
+    def describe(self) -> List[str]:
+        """Rapora basılacak varsayım/gerekçe/referans satırları."""
+        lines = [
+            f"Sulama: her {self.irrigation_interval_days} günde bir, {self.irrigation_gross_mm:g} mm brüt (sabit).",
+            f"Gübreleme: her {self.fertilization_interval_days} günde bir, saf besin "
+            f"N/P2O5/K2O = {self.fertilizer_npk_kg_da[0]:g}/{self.fertilizer_npk_kg_da[1]:g}/"
+            f"{self.fertilizer_npk_kg_da[2]:g} kg/da (sabit).",
+        ]
+        lines.extend(self.assumptions)
+        return lines
+
     @classmethod
-    def for_crop(cls, crop: str, stage: Optional[str] = None) -> "FixedScheduleConfig":
+    def for_crop(
+        cls,
+        crop: str,
+        stage: Optional[str] = None,
+        irrigation_efficiency: float = 0.90,
+        reference_et0_mm_day: Optional[float] = None,
+        irrigation_interval_days: Optional[int] = None,
+        fertilization_interval_days: Optional[int] = None,
+    ) -> "FixedScheduleConfig":
+        """Ürün/evre için FAO-56 tabanlı sabit takvim türetir.
+
+        * Sulama (FAO-56, ETc = Kc × ET0): net doz = aralık × Kc(evre) × ET0_ref;
+          brüt doz = net / randıman. Kc değerleri `data/crops.py` içindeki evre tablosundan gelir.
+        * Net doz, kök bölgesi RAW değeriyle (RAW = p × TAW) karşılaştırılıp rapora not düşülür.
+        * Gübreleme FAO-56 kapsamı dışındadır: evre toplam NPK ihtiyacı (`data/crops.py`, MVP değerleri),
+          evre süresince uygulama sayısına eşit bölünür.
+        """
         c = get_crop(crop)
         st = c.stage(stage) if stage else c.stages[2]
-        if c.key == "domates":
-            irr_mm = 28.0 if st.key == "ciceklenme" else (20.0 if st.key != "hasat" else 16.0)
-            return cls(
-                irrigation_interval_days=3,
-                irrigation_gross_mm=irr_mm,
-                fertilization_interval_days=6,
-                fertilizer_npk_kg_da=(2.5, 1.5, 4.5),
-            )
-        # buğday
-        irr_mm = 32.0 if st.key == "ciceklenme" else (24.0 if st.key != "hasat" else 12.0)
+        eff = float(irrigation_efficiency)
+        if not 0.3 <= eff <= 1.0:
+            raise ValueError("irrigation_efficiency 0.3-1.0 aralığında olmalı")
+        et0_ref = float(reference_et0_mm_day) if reference_et0_mm_day is not None else DEFAULT_REFERENCE_ET0_MM_DAY[c.key]
+        if et0_ref <= 0:
+            raise ValueError("reference_et0_mm_day > 0 olmalı")
+        irr_int = int(irrigation_interval_days or DEFAULT_IRRIGATION_INTERVAL_DAYS[c.key])
+        fert_int = int(fertilization_interval_days or DEFAULT_FERTILIZATION_INTERVAL_DAYS[c.key])
+        if irr_int < 1 or fert_int < 1:
+            raise ValueError("Sulama ve gübreleme aralıkları >= 1 gün olmalı")
+
+        etc_daily = st.kc * et0_ref
+        net_mm = irr_int * etc_daily
+        gross_mm = round(net_mm / eff, 1)
+
+        zr = calc.root_depth(c, st.key)
+        taw = calc.total_available_water(calc.SoilProperties(), zr)
+        raw = calc.readily_available_water(taw, calc.DEPLETION_P[c.key])
+        raw_note = (
+            f"Net doz {net_mm:.1f} mm ≤ RAW {raw:.1f} mm (RAW = p × TAW, Zr = {zr:g} m, p = {calc.DEPLETION_P[c.key]:g}): "
+            "bir aralıkta tüketilen su stres eşiğini aşmaz."
+            if net_mm <= raw
+            else f"UYARI: Net doz {net_mm:.1f} mm > RAW {raw:.1f} mm; bu aralık/doz stres eşiğini aşabilir."
+        )
+
+        n_apps = max(1, math.ceil(st.duration_days / fert_int))
+        npk = tuple(round(v / n_apps, 2) for v in st.npk_kg_da)
+
+        assumptions = (
+            f"Sulama dozu (FAO-56 ETc = Kc × ET0): {irr_int} gün × Kc {st.kc:g} ({st.name}) × ET0_ref "
+            f"{et0_ref:g} mm/gün = {net_mm:.1f} mm net; randıman %{eff * 100:.0f} -> {gross_mm:g} mm brüt.",
+            f"ET0_ref = {et0_ref:g} mm/gün sabit bir MEVSİMLİK VARSAYIMDIR (FAO-56'nın önerdiği bir değer değildir); "
+            "gerçek günlük ET0 değişir, sabit takvim buna uyum sağlamaz.",
+            raw_note,
+            f"Sulama aralığı ({irr_int} gün) ve gübre aralığı ({fert_int} gün) tipik çiftçi uygulaması varsayımıdır; "
+            "FAO-56 sabit bir sulama çizelgesi önermez.",
+            f"Gübreleme FAO-56 kapsamı dışındadır: evre toplam saf NPK ihtiyacı {tuple(st.npk_kg_da)} kg/da "
+            f"(data/crops.py, MVP yaklaşık değerleri), {st.duration_days} günlük evrede {n_apps} uygulamaya eşit bölündü.",
+        )
         return cls(
-            irrigation_interval_days=5,
-            irrigation_gross_mm=irr_mm,
-            fertilization_interval_days=8,
-            fertilizer_npk_kg_da=(3.5, 1.5, 0.5),
+            irrigation_interval_days=irr_int,
+            irrigation_gross_mm=gross_mm,
+            fertilization_interval_days=fert_int,
+            fertilizer_npk_kg_da=npk,  # type: ignore[arg-type]
+            source="fao56_derived",
+            references=(
+                FAO56_CITATION,
+                "FAO-56 Kc (bitki katsayısı) kavramı ve ETc = Kc × ET0; RAW/TAW kök bölgesi su dengesi (Bölüm 8).",
+            ),
+            assumptions=assumptions,
         )
 
 
@@ -223,17 +315,76 @@ class DayComparison:
 
 @dataclass(frozen=True)
 class ComparisonSummary:
-    water_saved_mm: float
-    water_saved_m3: float
-    water_saved_pct: float
-    fertilizer_saved_kg_da: float
-    fertilizer_saved_kg: float
-    fertilizer_saved_pct: float
-    stress_days_reduced: int
-    target_days_gained: int
-    deviation_reduced_pct_days: float
-    drainage_reduced_pct_pts: float
+    """Tüm alanlar tek işaret kuralına uyar: fark = ajan - takvim.
+
+    Pozitif -> ajan daha fazla; negatif -> ajan daha az. Yüzde farkları takvim değerine göredir
+    (takvim 0 ise 0.0). Olumlu/olumsuz yorum burada değil, `BenchmarkResult.to_summary_rows` içindeki
+    "Yön / Yorum" sütunundadır.
+    """
+    water_diff_mm: float
+    water_diff_m3: float
+    water_diff_pct: float
+    fertilizer_diff_kg_da: float
+    fertilizer_diff_kg: float
+    fertilizer_diff_pct: float
+    critical_stress_days_diff: int
+    target_days_diff: int
+    deviation_diff_pct_days: float
+    drainage_diff_pct_pts: float
     differing_decision_days: int
+
+    # --- Kullanımdan kalkan eski adlar (işaret = takvim - ajan). Yeni kod `*_diff_*` alanlarını kullanmalı;
+    # yalnızca bu adları okuyan arayüz/eski testlerin kırılmaması için tutulur. ---
+    @property
+    def water_saved_mm(self) -> float:
+        return round(-self.water_diff_mm, 2)
+
+    @property
+    def water_saved_m3(self) -> float:
+        return round(-self.water_diff_m3, 2)
+
+    @property
+    def water_saved_pct(self) -> float:
+        return round(-self.water_diff_pct, 1)
+
+    @property
+    def fertilizer_saved_kg_da(self) -> float:
+        return round(-self.fertilizer_diff_kg_da, 2)
+
+    @property
+    def fertilizer_saved_kg(self) -> float:
+        return round(-self.fertilizer_diff_kg, 2)
+
+    @property
+    def fertilizer_saved_pct(self) -> float:
+        return round(-self.fertilizer_diff_pct, 1)
+
+    @property
+    def stress_days_reduced(self) -> int:
+        return -self.critical_stress_days_diff
+
+    @property
+    def target_days_gained(self) -> int:
+        return self.target_days_diff
+
+    @property
+    def deviation_reduced_pct_days(self) -> float:
+        return round(-self.deviation_diff_pct_days, 2)
+
+    @property
+    def drainage_reduced_pct_pts(self) -> float:
+        return round(-self.drainage_diff_pct_pts, 2)
+
+
+def _direction(diff: float, *, more: str, less: str, same: str = "Fark yok", tol: float = 1e-9) -> str:
+    """Farkın işaretine göre dürüst yön/yorum metni (diff = ajan - takvim)."""
+    if abs(diff) <= tol:
+        return same
+    return more if diff > 0 else less
+
+
+def _pct_of(diff: float, base: float) -> float:
+    return round(diff / base * 100.0, 1) if base > 0 else 0.0
 
 
 @dataclass
@@ -249,82 +400,115 @@ class BenchmarkResult:
     fixed_calendar: StrategyMetrics
     summary: ComparisonSummary
     daily: List[DayComparison]
+    fixed_schedule: Optional[FixedScheduleConfig] = None
+
+    COLUMNS = ("Metrik", "Akıllı Ajan", "Sabit Takvim", "Fark (Ajan - Takvim)", "Yön / Yorum")
 
     def to_summary_rows(self) -> List[Dict[str, Any]]:
+        """Karşılaştırma satırları. Tüm farklar `ajan - takvim`; yorum sütunu yönü dürüstçe söyler."""
         s, f, sm = self.smart, self.fixed_calendar, self.summary
+
+        def row(metric: str, a: str, c: str, diff: str, comment: str) -> Dict[str, Any]:
+            return dict(zip(self.COLUMNS, (metric, a, c, diff, comment)))
+
+        n_diff = {k: round(s.total_nutrients_kg_da[k] - f.total_nutrients_kg_da[k], 2) for k in ("N", "P2O5", "K2O")}
+        n_total_diff = sum(n_diff.values())
+        fert_cnt_diff = s.fertilization_count - f.fertilization_count
+
         return [
-            {
-                "Metrik": "Toplam Sulama Suyu (brüt mm)",
-                "Akıllı Ajan": f"{s.total_water_gross_mm:.1f} mm",
-                "Sabit Takvim": f"{f.total_water_gross_mm:.1f} mm",
-                "Fark (Ajan Avantajı)": f"{sm.water_saved_mm:+.1f} mm ({sm.water_saved_pct:+.1f}%)",
-            },
-            {
-                "Metrik": f"Toplam Su Hacmi ({self.area_da:g} da)",
-                "Akıllı Ajan": f"{s.total_water_m3:.1f} m³",
-                "Sabit Takvim": f"{f.total_water_m3:.1f} m³",
-                "Fark (Ajan Avantajı)": f"{sm.water_saved_m3:+.1f} m³ tasarruf",
-            },
-            {
-                "Metrik": "Sulama Uygulama Sayısı",
-                "Akıllı Ajan": f"{s.irrigation_count} kez",
-                "Sabit Takvim": f"{f.irrigation_count} kez",
-                "Fark (Ajan Avantajı)": f"{f.irrigation_count - s.irrigation_count:+d} işlem",
-            },
-            {
-                "Metrik": "Toplam Ticari Gübre (kg/da)",
-                "Akıllı Ajan": f"{s.total_commercial_fertilizer_kg_da:.2f} kg/da",
-                "Sabit Takvim": f"{f.total_commercial_fertilizer_kg_da:.2f} kg/da",
-                "Fark (Ajan Avantajı)": f"{sm.fertilizer_saved_kg_da:+.2f} kg/da ({sm.fertilizer_saved_pct:+.1f}%)",
-            },
-            {
-                "Metrik": f"Toplam Ticari Gübre ({self.area_da:g} da)",
-                "Akıllı Ajan": f"{s.total_commercial_fertilizer_kg:.1f} kg",
-                "Sabit Takvim": f"{f.total_commercial_fertilizer_kg:.1f} kg",
-                "Fark (Ajan Avantajı)": f"{sm.fertilizer_saved_kg:+.1f} kg",
-            },
-            {
-                "Metrik": "Saf Besin Toplamı (N / P2O5 / K2O kg/da)",
-                "Akıllı Ajan": f"{s.total_nutrients_kg_da['N']:.1f} / {s.total_nutrients_kg_da['P2O5']:.1f} / {s.total_nutrients_kg_da['K2O']:.1f}",
-                "Sabit Takvim": f"{f.total_nutrients_kg_da['N']:.1f} / {f.total_nutrients_kg_da['P2O5']:.1f} / {f.total_nutrients_kg_da['K2O']:.1f}",
-                "Fark (Ajan Avantajı)": f"{f.fertilization_count - s.fertilization_count:+d} gübreleme",
-            },
-            {
-                "Metrik": "Hedef Nem Aralığında Kalınan Gün",
-                "Akıllı Ajan": f"{s.in_target_range_days} / {self.days} gün",
-                "Sabit Takvim": f"{f.in_target_range_days} / {self.days} gün",
-                "Fark (Ajan Avantajı)": f"{sm.target_days_gained:+d} gün",
-            },
-            {
-                "Metrik": "Kritik Su Stresi Günü",
-                "Akıllı Ajan": f"{s.critical_stress_days} gün",
-                "Sabit Takvim": f"{f.critical_stress_days} gün",
-                "Fark (Ajan Avantajı)": f"{sm.stress_days_reduced:+d} gün azalma",
-            },
-            {
-                "Metrik": "Toplam Eşik Sapması (%.gün)",
-                "Akıllı Ajan": f"{s.moisture_deviation_pct_days:.1f}",
-                "Sabit Takvim": f"{f.moisture_deviation_pct_days:.1f}",
-                "Fark (Ajan Avantajı)": f"{sm.deviation_reduced_pct_days:+.1f} azalma",
-            },
-            {
-                "Metrik": "Derine Sızma / Drenaj Kaybı (%)",
-                "Akıllı Ajan": f"%{s.drained_water_pct:.2f}",
-                "Sabit Takvim": f"%{f.drained_water_pct:.2f}",
-                "Fark (Ajan Avantajı)": f"{sm.drainage_reduced_pct_pts:+.2f} puan azalma",
-            },
-            {
-                "Metrik": "EC Tuzluluk Sınırı Aşımı",
-                "Akıllı Ajan": f"{s.ec_exceed_days} gün",
-                "Sabit Takvim": f"{f.ec_exceed_days} gün",
-                "Fark (Ajan Avantajı)": f"{f.ec_exceed_days - s.ec_exceed_days:+d} gün",
-            },
-            {
-                "Metrik": "Farklı Karar Verilen Gün Sayısı",
-                "Akıllı Ajan": "-",
-                "Sabit Takvim": "-",
-                "Fark (Ajan Avantajı)": f"{sm.differing_decision_days} / {self.days} gün",
-            },
+            row(
+                "Toplam Sulama Suyu (brüt mm)",
+                f"{s.total_water_gross_mm:.1f} mm", f"{f.total_water_gross_mm:.1f} mm",
+                f"{sm.water_diff_mm:+.1f} mm ({sm.water_diff_pct:+.1f}%)",
+                _direction(sm.water_diff_mm, more="Ajan daha fazla su kullandı", less="Ajan daha az su kullandı", tol=0.05),
+            ),
+            row(
+                f"Toplam Su Hacmi ({self.area_da:g} da)",
+                f"{s.total_water_m3:.1f} m³", f"{f.total_water_m3:.1f} m³",
+                f"{sm.water_diff_m3:+.1f} m³",
+                _direction(sm.water_diff_m3, more="Ajan daha fazla su kullandı", less="Ajan daha az su kullandı", tol=0.05),
+            ),
+            row(
+                "Sulama Uygulama Sayısı",
+                f"{s.irrigation_count} kez", f"{f.irrigation_count} kez",
+                f"{s.irrigation_count - f.irrigation_count:+d} işlem",
+                _direction(s.irrigation_count - f.irrigation_count,
+                           more="Ajan daha sık sulama yaptı", less="Ajan daha az sulama yaptı"),
+            ),
+            row(
+                "Toplam Ticari Gübre (kg/da)",
+                f"{s.total_commercial_fertilizer_kg_da:.2f} kg/da", f"{f.total_commercial_fertilizer_kg_da:.2f} kg/da",
+                f"{sm.fertilizer_diff_kg_da:+.2f} kg/da ({sm.fertilizer_diff_pct:+.1f}%)",
+                _direction(sm.fertilizer_diff_kg_da, more="Ajan daha fazla gübre kullandı",
+                           less="Ajan daha az gübre kullandı", tol=0.005),
+            ),
+            row(
+                f"Toplam Ticari Gübre ({self.area_da:g} da)",
+                f"{s.total_commercial_fertilizer_kg:.1f} kg", f"{f.total_commercial_fertilizer_kg:.1f} kg",
+                f"{sm.fertilizer_diff_kg:+.1f} kg",
+                _direction(sm.fertilizer_diff_kg, more="Ajan daha fazla gübre kullandı",
+                           less="Ajan daha az gübre kullandı", tol=0.05),
+            ),
+            row(
+                "Saf Besin Toplamı (N / P2O5 / K2O kg/da)",
+                f"{s.total_nutrients_kg_da['N']:.1f} / {s.total_nutrients_kg_da['P2O5']:.1f} / {s.total_nutrients_kg_da['K2O']:.1f}",
+                f"{f.total_nutrients_kg_da['N']:.1f} / {f.total_nutrients_kg_da['P2O5']:.1f} / {f.total_nutrients_kg_da['K2O']:.1f}",
+                f"{n_diff['N']:+.1f} / {n_diff['P2O5']:+.1f} / {n_diff['K2O']:+.1f}",
+                _direction(n_total_diff, more="Ajan toplamda daha fazla saf besin verdi",
+                           less="Ajan toplamda daha az saf besin verdi", tol=0.05),
+            ),
+            row(
+                "Gübreleme Uygulama Sayısı",
+                f"{s.fertilization_count} kez", f"{f.fertilization_count} kez",
+                f"{fert_cnt_diff:+d} işlem",
+                _direction(fert_cnt_diff, more="Ajan daha sık gübreledi", less="Ajan daha az gübreledi"),
+            ),
+            row(
+                "Hedef Nem Aralığında Kalınan Gün",
+                f"{s.in_target_range_days} / {self.days} gün", f"{f.in_target_range_days} / {self.days} gün",
+                f"{sm.target_days_diff:+d} gün",
+                _direction(sm.target_days_diff,
+                           more="Ajan hedef aralıkta daha uzun kaldı (olumlu)",
+                           less="Ajan hedef aralıkta daha kısa kaldı (olumsuz)"),
+            ),
+            row(
+                "Kritik Su Stresi Günü",
+                f"{s.critical_stress_days} gün", f"{f.critical_stress_days} gün",
+                f"{sm.critical_stress_days_diff:+d} gün",
+                _direction(sm.critical_stress_days_diff,
+                           more="Ajan daha fazla kritik stres günü yaşadı (olumsuz)",
+                           less="Ajan daha az kritik stres günü yaşadı (olumlu)"),
+            ),
+            row(
+                "Toplam Eşik Sapması (%.gün)",
+                f"{s.moisture_deviation_pct_days:.1f}", f"{f.moisture_deviation_pct_days:.1f}",
+                f"{sm.deviation_diff_pct_days:+.1f}",
+                _direction(sm.deviation_diff_pct_days,
+                           more="Ajan hedef nem aralığından daha fazla saptı (olumsuz)",
+                           less="Ajan hedef nem aralığından daha az saptı (olumlu)", tol=0.05),
+            ),
+            row(
+                "Derine Sızma / Drenaj Kaybı (%)",
+                f"%{s.drained_water_pct:.2f}", f"%{f.drained_water_pct:.2f}",
+                f"{sm.drainage_diff_pct_pts:+.2f} puan",
+                _direction(sm.drainage_diff_pct_pts,
+                           more="Ajan daha fazla drenaj kaybı yaşadı (olumsuz)",
+                           less="Ajan daha az drenaj kaybı yaşadı (olumlu)", tol=0.005),
+            ),
+            row(
+                "EC Tuzluluk Sınırı Aşımı",
+                f"{s.ec_exceed_days} gün", f"{f.ec_exceed_days} gün",
+                f"{s.ec_exceed_days - f.ec_exceed_days:+d} gün",
+                _direction(s.ec_exceed_days - f.ec_exceed_days,
+                           more="Ajan EC sınırını daha çok gün aştı (olumsuz)",
+                           less="Ajan EC sınırını daha az gün aştı (olumlu)"),
+            ),
+            row(
+                "Farklı Karar Verilen Gün Sayısı",
+                "-", "-",
+                f"{sm.differing_decision_days} / {self.days} gün",
+                "Kararların ayrıştığı gün sayısı (yön içermez)",
+            ),
         ]
 
     def to_daily_rows(self) -> List[Dict[str, Any]]:
@@ -470,12 +654,20 @@ class BenchmarkResult:
         )
         lines.append(f"**Alan:** {self.area_da:g} da | **İklim Profili:** `{self.climate_profile}`\n")
         lines.append("## Özet Kıyaslama Tablosu")
-        lines.append("| Metrik | Akıllı Ajan | Sabit Takvim | Fark (Ajan Avantajı) |")
-        lines.append("|---|---|---|---|")
+        lines.append("_İşaret kuralı: **fark = ajan - takvim**. Pozitif = ajan daha fazla, negatif = ajan daha az._\n")
+        lines.append("| " + " | ".join(self.COLUMNS) + " |")
+        lines.append("|" + "---|" * len(self.COLUMNS))
         for row in self.to_summary_rows():
-            lines.append(
-                f"| {row['Metrik']} | {row['Akıllı Ajan']} | {row['Sabit Takvim']} | {row['Fark (Ajan Avantajı)']} |"
-            )
+            lines.append("| " + " | ".join(str(row[c]) for c in self.COLUMNS) + " |")
+
+        if self.fixed_schedule is not None:
+            fs = self.fixed_schedule
+            origin = "FAO-56 tabanlı türetim" if fs.source == "fao56_derived" else "kullanıcı tanımlı"
+            lines.append(f"\n## Sabit Takvim Varsayımları ve Referans ({origin})")
+            lines.extend(f"- {a}" for a in fs.describe())
+            if fs.references:
+                lines.append("\n**Referanslar:**")
+                lines.extend(f"- {r}" for r in fs.references)
 
         lines.append("\n## Günlük Toprak Nemi ve Karar Karşılaştırması")
         lines.append(
@@ -560,7 +752,9 @@ def run_benchmark(
     if len(seq) < days:
         seq = [seq[i % len(seq)] for i in range(days)]
 
-    sched = fixed_schedule or FixedScheduleConfig.for_crop(crop_obj.key, stage_obj.key)
+    sched = fixed_schedule or FixedScheduleConfig.for_crop(
+        crop_obj.key, stage_obj.key, irrigation_efficiency=irrigation_efficiency
+    )
     cd_cfg = cooldown_config or CooldownConfig(
         irrigation_cooldown_hours=24.0,
         fertilization_cooldown_hours=120.0,
@@ -763,29 +957,23 @@ def run_benchmark(
         metrics.moisture_deviation_pct_days = round(metrics.moisture_deviation_pct_days, 2)
         metrics.drained_water_pct = round(sim_obj.total_drained_pct, 2)
 
-    w_saved_mm = round(cal_m.total_water_gross_mm - smart_m.total_water_gross_mm, 2)
-    w_saved_m3 = round(cal_m.total_water_m3 - smart_m.total_water_m3, 2)
-    w_saved_pct = round((w_saved_mm / cal_m.total_water_gross_mm) * 100.0, 1) if cal_m.total_water_gross_mm > 0 else 0.0
-
-    f_saved_da = round(cal_m.total_commercial_fertilizer_kg_da - smart_m.total_commercial_fertilizer_kg_da, 2)
-    f_saved_kg = round(cal_m.total_commercial_fertilizer_kg - smart_m.total_commercial_fertilizer_kg, 2)
-    f_saved_pct = (
-        round((f_saved_da / cal_m.total_commercial_fertilizer_kg_da) * 100.0, 1)
-        if cal_m.total_commercial_fertilizer_kg_da > 0
-        else 0.0
-    )
+    # Tek işaret kuralı: fark = ajan - takvim
+    w_diff_mm = round(smart_m.total_water_gross_mm - cal_m.total_water_gross_mm, 2)
+    w_diff_m3 = round(smart_m.total_water_m3 - cal_m.total_water_m3, 2)
+    f_diff_da = round(smart_m.total_commercial_fertilizer_kg_da - cal_m.total_commercial_fertilizer_kg_da, 2)
+    f_diff_kg = round(smart_m.total_commercial_fertilizer_kg - cal_m.total_commercial_fertilizer_kg, 2)
 
     summary = ComparisonSummary(
-        water_saved_mm=w_saved_mm,
-        water_saved_m3=w_saved_m3,
-        water_saved_pct=w_saved_pct,
-        fertilizer_saved_kg_da=f_saved_da,
-        fertilizer_saved_kg=f_saved_kg,
-        fertilizer_saved_pct=f_saved_pct,
-        stress_days_reduced=cal_m.critical_stress_days - smart_m.critical_stress_days,
-        target_days_gained=smart_m.in_target_range_days - cal_m.in_target_range_days,
-        deviation_reduced_pct_days=round(cal_m.moisture_deviation_pct_days - smart_m.moisture_deviation_pct_days, 2),
-        drainage_reduced_pct_pts=round(cal_m.drained_water_pct - smart_m.drained_water_pct, 2),
+        water_diff_mm=w_diff_mm,
+        water_diff_m3=w_diff_m3,
+        water_diff_pct=_pct_of(w_diff_mm, cal_m.total_water_gross_mm),
+        fertilizer_diff_kg_da=f_diff_da,
+        fertilizer_diff_kg=f_diff_kg,
+        fertilizer_diff_pct=_pct_of(f_diff_da, cal_m.total_commercial_fertilizer_kg_da),
+        critical_stress_days_diff=smart_m.critical_stress_days - cal_m.critical_stress_days,
+        target_days_diff=smart_m.in_target_range_days - cal_m.in_target_range_days,
+        deviation_diff_pct_days=round(smart_m.moisture_deviation_pct_days - cal_m.moisture_deviation_pct_days, 2),
+        drainage_diff_pct_pts=round(smart_m.drained_water_pct - cal_m.drained_water_pct, 2),
         differing_decision_days=sum(1 for d in daily_records if d.has_decision_diff),
     )
 
@@ -801,6 +989,7 @@ def run_benchmark(
         fixed_calendar=cal_m,
         summary=summary,
         daily=daily_records,
+        fixed_schedule=sched,
     )
 
 

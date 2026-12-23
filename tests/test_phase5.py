@@ -14,7 +14,10 @@ sys.path.insert(0, str(ROOT))
 
 from app.controller import DashboardController, build_weather_service
 from workflow.benchmark import (
+    BenchmarkResult,
+    ComparisonSummary,
     FixedScheduleConfig,
+    StrategyMetrics,
     WeatherScenarioDay,
     build_weather_sequence,
     run_benchmark,
@@ -25,7 +28,7 @@ from workflow.cooldown import CooldownConfig
 # ----------------------------------------------------------------------------
 # 1. Sabit Takvim vs Akıllı Ajan Karşılaştırma Simülasyonu
 # ----------------------------------------------------------------------------
-def test_benchmark_rainy_scenario_saves_water_and_fertilizer():
+def test_benchmark_rainy_scenario_agent_uses_less_water_and_fertilizer():
     # Sürekli yağışlı senaryoda sabit takvim körü körüne sulama/gübreleme yaparken,
     # akıllı ajan yağışı hesaba katıp sulamayı atlar ve yoğun yağışta gübreyi erteler.
     rainy_days = [
@@ -49,15 +52,21 @@ def test_benchmark_rainy_scenario_saves_water_and_fertilizer():
         seed=11,
     )
 
+    # Tek işaret kuralı: fark = ajan - takvim -> bu senaryoda su/gübre farkları NEGATİF olmalı
     assert res.fixed_calendar.irrigation_count == 6
     assert res.smart.total_water_gross_mm < res.fixed_calendar.total_water_gross_mm
-    assert res.summary.water_saved_mm > 0 and res.summary.water_saved_m3 > 0
-    assert res.summary.water_saved_pct > 50.0
+    assert res.summary.water_diff_mm < 0 and res.summary.water_diff_m3 < 0
+    assert res.summary.water_diff_mm == pytest.approx(
+        res.smart.total_water_gross_mm - res.fixed_calendar.total_water_gross_mm, abs=0.01
+    )
+    assert res.summary.water_diff_pct < -50.0
+    # Eski adlar (işaret = takvim - ajan) yalnızca geriye uyumluluk içindir
+    assert res.summary.water_saved_mm == pytest.approx(-res.summary.water_diff_mm)
 
     # Yoğun yağışta (24 mm/gün >= 15 mm) ajan gübreyi erteler, sabit takvim 3 kez uygular
     assert res.smart.fertilization_count == 0
     assert res.fixed_calendar.fertilization_count == 3
-    assert res.summary.fertilizer_saved_kg_da > 0
+    assert res.summary.fertilizer_diff_kg_da < 0
     assert res.smart.drained_water_pct <= res.fixed_calendar.drained_water_pct
     assert res.summary.differing_decision_days > 0
 
@@ -81,6 +90,7 @@ def test_benchmark_deterministic_and_outputs_for_both_crops():
     md = r1.to_markdown()
 
     assert len(summary_rows) >= 10
+    assert all(tuple(r.keys()) == r1.COLUMNS for r in summary_rows)
     assert len(daily_rows) == 14
     assert set(series.keys()) == {"moisture", "cumulative_water", "cumulative_fertilizer", "daily_water"}
     assert len(series["moisture"]) == 14
@@ -102,6 +112,139 @@ def test_benchmark_validation_errors():
         FixedScheduleConfig(irrigation_interval_days=0)
     with pytest.raises(KeyError):
         build_weather_sequence(5, profile="bilinmeyen")
+
+
+def _synthetic_result(agent_more: bool) -> BenchmarkResult:
+    """Ajanın takvimden FAZLA kullandığı (veya az kullandığı) deterministik sentetik sonuç."""
+    hi, lo = (120.0, 84.0) if agent_more else (84.0, 120.0)
+    smart = StrategyMetrics(
+        name="Akıllı Ajan", total_water_gross_mm=hi, total_water_m3=hi * 5, irrigation_count=5,
+        total_commercial_fertilizer_kg_da=10.0 if agent_more else 4.0,
+        total_commercial_fertilizer_kg=50.0 if agent_more else 20.0,
+        total_nutrients_kg_da={"N": 4.0, "P2O5": 2.0, "K2O": 3.0},
+        fertilization_count=4 if agent_more else 1,
+        in_target_range_days=8 if agent_more else 12, critical_stress_days=3 if agent_more else 0,
+        moisture_deviation_pct_days=9.0 if agent_more else 1.0, drained_water_pct=2.0 if agent_more else 0.5,
+    )
+    cal = StrategyMetrics(
+        name="Sabit Takvim", total_water_gross_mm=lo, total_water_m3=lo * 5, irrigation_count=4,
+        total_commercial_fertilizer_kg_da=7.0, total_commercial_fertilizer_kg=35.0,
+        total_nutrients_kg_da={"N": 3.0, "P2O5": 2.0, "K2O": 3.0}, fertilization_count=3,
+        in_target_range_days=10, critical_stress_days=1, moisture_deviation_pct_days=4.0, drained_water_pct=1.0,
+    )
+    summary = ComparisonSummary(
+        water_diff_mm=round(hi - lo, 2), water_diff_m3=round((hi - lo) * 5, 2),
+        water_diff_pct=round((hi - lo) / lo * 100, 1),
+        fertilizer_diff_kg_da=round(smart.total_commercial_fertilizer_kg_da - 7.0, 2),
+        fertilizer_diff_kg=round(smart.total_commercial_fertilizer_kg - 35.0, 2),
+        fertilizer_diff_pct=round((smart.total_commercial_fertilizer_kg_da - 7.0) / 7.0 * 100, 1),
+        critical_stress_days_diff=smart.critical_stress_days - 1,
+        target_days_diff=smart.in_target_range_days - 10,
+        deviation_diff_pct_days=round(smart.moisture_deviation_pct_days - 4.0, 2),
+        drainage_diff_pct_pts=round(smart.drained_water_pct - 1.0, 2),
+        differing_decision_days=6,
+    )
+    return BenchmarkResult(
+        crop="domates", crop_name="Domates", stage="ciceklenme", stage_name="Çiçeklenme", area_da=5.0, days=14,
+        climate_profile="kurak", smart=smart, fixed_calendar=cal, summary=summary, daily=[],
+        fixed_schedule=FixedScheduleConfig.for_crop("domates", "ciceklenme"),
+    )
+
+
+def test_summary_rows_single_sign_convention_and_honest_direction():
+    col_diff, col_comment = "Fark (Ajan - Takvim)", "Yön / Yorum"
+
+    # Ajan FAZLA harcadığında: pozitif fark + dürüst yorum, olumsuz metrikler açıkça "olumsuz"
+    more = {r["Metrik"]: r for r in _synthetic_result(agent_more=True).to_summary_rows()}
+    water = more["Toplam Sulama Suyu (brüt mm)"]
+    assert water[col_diff].startswith("+36.0 mm") and water[col_comment] == "Ajan daha fazla su kullandı"
+    fert = more["Toplam Ticari Gübre (kg/da)"]
+    assert fert[col_diff].startswith("+3.00 kg/da") and fert[col_comment] == "Ajan daha fazla gübre kullandı"
+    assert more["Saf Besin Toplamı (N / P2O5 / K2O kg/da)"][col_diff] == "+1.0 / +0.0 / +0.0"
+    stress = more["Kritik Su Stresi Günü"]
+    assert stress[col_diff] == "+2 gün" and "olumsuz" in stress[col_comment]
+    target = more["Hedef Nem Aralığında Kalınan Gün"]
+    assert target[col_diff] == "-2 gün" and "olumsuz" in target[col_comment]
+    assert "olumsuz" in more["Derine Sızma / Drenaj Kaybı (%)"][col_comment]
+
+    # Ajan AZ harcadığında: negatif fark, aynı işaret kuralı
+    less = {r["Metrik"]: r for r in _synthetic_result(agent_more=False).to_summary_rows()}
+    water = less["Toplam Sulama Suyu (brüt mm)"]
+    assert water[col_diff].startswith("-36.0 mm") and water[col_comment] == "Ajan daha az su kullandı"
+    assert less["Kritik Su Stresi Günü"][col_diff] == "-1 gün" and "olumlu" in less["Kritik Su Stresi Günü"][col_comment]
+    assert less["Hedef Nem Aralığında Kalınan Gün"][col_diff] == "+2 gün"
+    assert "olumlu" in less["Hedef Nem Aralığında Kalınan Gün"][col_comment]
+
+    # Eski "avantaj/tasarruf" dili tablolarda ve raporda kalmamalı
+    for res in (_synthetic_result(True), _synthetic_result(False)):
+        text = (res.to_markdown() + str(res.to_summary_rows())).lower()
+        assert "avantaj" not in text and "tasarruf" not in text
+        assert "fark (ajan - takvim)" in text and "yön / yorum" in text
+
+
+def test_summary_diffs_equal_agent_minus_calendar_on_real_run():
+    res = run_benchmark(crop="domates", stage="ciceklenme", days=14, area_da=4.0, climate_profile="kurak", seed=9)
+    sm, a, c = res.summary, res.smart, res.fixed_calendar
+    assert sm.water_diff_mm == pytest.approx(a.total_water_gross_mm - c.total_water_gross_mm, abs=0.01)
+    assert sm.fertilizer_diff_kg_da == pytest.approx(
+        a.total_commercial_fertilizer_kg_da - c.total_commercial_fertilizer_kg_da, abs=0.01
+    )
+    assert sm.critical_stress_days_diff == a.critical_stress_days - c.critical_stress_days
+    assert sm.target_days_diff == a.in_target_range_days - c.in_target_range_days
+    assert sm.drainage_diff_pct_pts == pytest.approx(a.drained_water_pct - c.drained_water_pct, abs=0.01)
+    # Yorum sütunu işaretle çelişmemeli
+    row = res.to_summary_rows()[0]
+    if sm.water_diff_mm > 0.05:
+        assert row["Yön / Yorum"] == "Ajan daha fazla su kullandı"
+    elif sm.water_diff_mm < -0.05:
+        assert row["Yön / Yorum"] == "Ajan daha az su kullandı"
+    else:
+        assert row["Yön / Yorum"] == "Fark yok"
+
+
+def test_fixed_schedule_is_fao56_derived_with_references():
+    fs = FixedScheduleConfig.for_crop("domates", "ciceklenme")
+    # FAO-56: ETc = Kc x ET0 -> 3 gün x 1.15 x 5.5 mm/gün = 18.975 mm net -> /0.90 = 21.1 mm brüt
+    assert fs.source == "fao56_derived"
+    assert fs.irrigation_gross_mm == pytest.approx(21.1, abs=0.05)
+    assert any("FAO" in r and "56" in r for r in fs.references)
+    joined = " ".join(fs.assumptions)
+    assert "ET0_ref" in joined and "VARSAYIM" in joined and "RAW" in joined and "kapsamı dışında" in joined
+    # Gübre: evre toplamı (3, 3, 8) kg/da, 40 günlük evrede ceil(40/6)=7 uygulamaya bölünür
+    assert fs.fertilizer_npk_kg_da == pytest.approx((3 / 7, 3 / 7, 8 / 7), abs=0.01)
+
+    # Randıman düşünce brüt doz artar; ET0_ref ve aralık parametreleri türetimi değiştirir
+    low_eff = FixedScheduleConfig.for_crop("domates", "ciceklenme", irrigation_efficiency=0.75)
+    assert low_eff.irrigation_gross_mm > fs.irrigation_gross_mm
+    hot = FixedScheduleConfig.for_crop("domates", "ciceklenme", reference_et0_mm_day=7.0)
+    assert hot.irrigation_gross_mm == pytest.approx(3 * 1.15 * 7.0 / 0.9, abs=0.1)
+
+    wheat = FixedScheduleConfig.for_crop("bugday", "ciceklenme")
+    assert wheat.irrigation_interval_days == 5
+    assert wheat.irrigation_gross_mm == pytest.approx(5 * 1.15 * 4.5 / 0.9, abs=0.1)
+
+    with pytest.raises(ValueError):
+        FixedScheduleConfig.for_crop("domates", "ciceklenme", irrigation_efficiency=0.1)
+    with pytest.raises(ValueError):
+        FixedScheduleConfig.for_crop("domates", "ciceklenme", reference_et0_mm_day=0)
+
+
+def test_report_shows_schedule_assumptions_and_references():
+    res = run_benchmark(crop="bugday", stage="ciceklenme", days=8, area_da=10.0, climate_profile="kurak", seed=3)
+    assert res.fixed_schedule is not None and res.fixed_schedule.source == "fao56_derived"
+    md = res.to_markdown()
+    assert "Sabit Takvim Varsayımları ve Referans (FAO-56 tabanlı türetim)" in md
+    assert "Allen" in md and "FAO Irrigation and Drainage Paper 56" in md
+    assert "ET0_ref" in md and "**fark = ajan - takvim**" in md
+
+    # Kullanıcı tanımlı takvim FAO-56'ya atfedilmez, bunu açıkça belirtir
+    custom = FixedScheduleConfig(irrigation_interval_days=4, irrigation_gross_mm=22.0)
+    assert custom.source == "user_defined" and custom.references == ()
+    res2 = run_benchmark(crop="domates", stage="ciceklenme", days=6, fixed_schedule=custom, seed=3)
+    md2 = res2.to_markdown()
+    assert "kullanıcı tanımlı" in md2 and "FAO-56'dan türetilmemiştir" in md2
+    assert "Allen" not in md2
+    assert res2.fixed_calendar.total_water_gross_mm == pytest.approx(22.0 * res2.fixed_calendar.irrigation_count)
 
 
 # ----------------------------------------------------------------------------

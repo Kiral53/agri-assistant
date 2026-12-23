@@ -1,5 +1,4 @@
 """FAZ 3 + FAZ 4: Orkestrasyon, Cooldown Durum Hafızası ve HITL Onay Katmanı."""
-from workflow.benchmark import BenchmarkResult, FixedScheduleConfig, WeatherScenarioDay, run_benchmark
 from workflow.cooldown import ActionMemoryEntry, CooldownConfig, CooldownEvaluation, CooldownManager, SensorSnapshot
 from workflow.hitl import (
     ApprovalProposal,
@@ -18,7 +17,6 @@ __all__ = [
     "AgriPipeline",
     "ApprovalProposal",
     "ApprovalRecord",
-    "BenchmarkResult",
     "CLIApprovalHandler",
     "CooldownConfig",
     "CooldownEvaluation",
@@ -35,5 +33,4 @@ __all__ = [
     "UserDecision",
     "WeatherScenarioDay",
     "compute_final_dose",
-    "run_benchmark",
 ]
