@@ -77,7 +77,53 @@ def test_irrigation_requirement_logic():
     assert not wet.irrigate and wet.net_mm == 0
 
     rainy = calc.irrigation_requirement("domates", "ciceklenme", moisture_pct=22, et0_mm=6, rain_forecast_mm=25)
-    assert rainy.net_mm < dry.net_mm
+    assert rainy.net_mm <= dry.net_mm
+    assert rainy.split_application is not None and dry.split_application is not None
+    assert rainy.split_application["total_required_net_mm"] < dry.split_application["total_required_net_mm"]
+
+    # Tek seferlik üst sınırın altındaki durumda yağış doğrudan net dozu azaltır
+    dry_light = calc.irrigation_requirement("domates", "ekim", moisture_pct=27, et0_mm=6)
+    rainy_light = calc.irrigation_requirement("domates", "ekim", moisture_pct=27, et0_mm=6, rain_forecast_mm=5)
+    assert dry_light.split_application is None and rainy_light.split_application is None
+    assert rainy_light.net_mm < dry_light.net_mm
+
+
+def test_irrigation_single_application_cap_and_split():
+    # Aşırı kurak domates çiçeklenme: tek seferlik 35 mm brüt sınırı aşılır ve bölünmüş uygulama döner
+    extreme_tomato = calc.irrigation_requirement(
+        "domates", "ciceklenme", moisture_pct=10, et0_mm=8, efficiency=0.9, area_da=4
+    )
+    assert extreme_tomato.irrigate
+    assert extreme_tomato.gross_mm == pytest.approx(35.0)
+    assert extreme_tomato.net_mm == pytest.approx(31.5)
+    assert extreme_tomato.total_volume_m3 == pytest.approx(35.0 * 4)
+    split = extreme_tomato.split_application
+    assert split is not None and split["capped"] is True
+    assert split["max_single_gross_mm"] == pytest.approx(35.0)
+    assert split["total_required_gross_mm"] > 35.0
+    assert split["remaining_gross_mm"] == pytest.approx(split["total_required_gross_mm"] - 35.0, abs=0.02)
+    assert split["remaining_net_mm"] == pytest.approx(split["total_required_net_mm"] - 31.5, abs=0.02)
+    assert split["recommended_split_days"] >= 2
+    assert split["remaining_applications"] == split["recommended_split_days"] - 1
+    assert any("üst sınır" in r.lower() or "bölün" in r.lower() for r in extreme_tomato.reasons)
+
+    # Aşırı kurak buğday başaklanma: tek seferlik 40 mm brüt sınırı uygulanır
+    extreme_wheat = calc.irrigation_requirement("bugday", "ciceklenme", moisture_pct=12, et0_mm=7, efficiency=0.8)
+    assert extreme_wheat.irrigate
+    assert extreme_wheat.gross_mm == pytest.approx(40.0)
+    assert extreme_wheat.net_mm == pytest.approx(32.0)
+    assert extreme_wheat.split_application is not None
+    assert extreme_wheat.split_application["max_single_gross_mm"] == pytest.approx(40.0)
+    assert extreme_wheat.split_application["recommended_split_days"] >= 2
+
+    # Kumlu / düşük su tutma kapasiteli toprakta tek seferlik sınır daha düşüktür
+    sandy = SoilProperties(field_capacity_pct=18.0, wilting_point_pct=6.0)
+    sandy_cap = calc.max_single_irrigation_gross_mm("domates", sandy)
+    assert sandy_cap < 35.0
+    sandy_plan = calc.irrigation_requirement("domates", "ciceklenme", moisture_pct=8, et0_mm=6, soil=sandy)
+    assert sandy_plan.gross_mm == pytest.approx(sandy_cap)
+    assert sandy_plan.split_application is not None
+    assert sandy_plan.split_application["max_single_gross_mm"] == pytest.approx(sandy_cap)
 
 
 def test_water_balance_conservation():
@@ -113,6 +159,39 @@ def test_fertilizer_plan():
     assert alkaline.per_application_kg_da[name] == pytest.approx(alkaline.products_kg_da[name] / 2, abs=0.01)
     with pytest.raises(ValueError):
         calc.fertilizer_plan("bugday", "gelisim", 10, 10, 100, 1.0, 7.0, splits=0)
+
+
+def test_fertilizer_single_application_cap_and_split():
+    # Besince tamamen fakir toprakta yüksek azot dozu (12 kg/da N > 8 kg/da sınır) tek seferde verilmez
+    high_n_wheat = calc.fertilizer_plan("bugday", "gelisim", 0, 0, 0, ec_ds_m=1.0, ph=7.0, splits=1)
+    assert high_n_wheat.splits == 2
+    assert high_n_wheat.split_application is not None and high_n_wheat.split_application["capped"] is True
+    assert high_n_wheat.split_application["requested_splits"] == 1
+    assert high_n_wheat.split_application["recommended_splits"] == 2
+    assert high_n_wheat.split_application["remaining_applications"] == 1
+    assert high_n_wheat.split_application["per_application_nutrients_kg_da"]["N"] <= 8.0
+    urea = high_n_wheat.products_kg_da["Üre (46-0-0)"]
+    assert high_n_wheat.per_application_kg_da["Üre (46-0-0)"] == pytest.approx(urea / 2, abs=0.01)
+    assert any("üst sınır" in w.lower() and "bölün" in w.lower() for w in high_n_wheat.warnings)
+
+    # Aynı ihtiyaç zaten splits=2 ile istendiğinde ek bölünme uyarısı oluşmaz
+    already_split = calc.fertilizer_plan("bugday", "gelisim", 0, 0, 0, ec_ds_m=1.0, ph=7.0, splits=2)
+    assert already_split.splits == 2
+    assert already_split.split_application is None
+
+    # Domates çiçeklenmede aşırı fakir toprak: K2O ve toplam NPK üst sınırı aşılır
+    high_tomato = calc.fertilizer_plan("domates", "ciceklenme", 0, 0, 0, ec_ds_m=1.0, ph=6.5, splits=1)
+    assert high_tomato.splits >= 2
+    assert high_tomato.split_application is not None and high_tomato.split_application["capped"] is True
+    per_nutrients = high_tomato.split_application["per_application_nutrients_kg_da"]
+    assert per_nutrients["K2O"] <= 8.0
+    assert sum(per_nutrients.values()) <= 15.0 + 0.05
+    assert any("üst sınır" in w.lower() for w in high_tomato.warnings)
+
+    # EC sınırı aşıldığında gübreleme durdurulur ve bölünmüş uygulama tetiklenmez
+    stopped = calc.fertilizer_plan("domates", "ciceklenme", 0, 0, 0, ec_ds_m=3.0, ph=6.5, splits=1)
+    assert stopped.products_kg_da == {}
+    assert stopped.split_application is None
 
 
 # ----------------------------------------------------------------------------

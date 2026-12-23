@@ -883,8 +883,15 @@ def run_benchmark(
                 predicted = float(rep.irrigation["predicted_moisture_pct"])
                 target_full = float(rep.irrigation["target_moisture_pct"])
                 target_partial = stage_obj.moisture_min + eff_refill * max(0.0, target_full - stage_obj.moisture_min)
-                s_irr_net = round(max(0.0, (target_partial - predicted) * (10.0 * root_depth_m)), 2)
-                s_irr_gross = round(s_irr_net / irrigation_efficiency, 2)
+                raw_net = max(0.0, (target_partial - predicted) * (10.0 * root_depth_m))
+                raw_gross = raw_net / irrigation_efficiency
+                max_gross = calc.max_single_irrigation_gross_mm(crop_obj, field_cfg.soil)
+                if raw_gross > max_gross + 1e-6:
+                    s_irr_gross = round(max_gross, 2)
+                    s_irr_net = round(max_gross * irrigation_efficiency, 2)
+                else:
+                    s_irr_net = round(raw_net, 2)
+                    s_irr_gross = round(raw_gross, 2)
                 if s_irr_net > 0:
                     smart_sim.irrigate(s_irr_net)
                     if rep.sensor is not None:

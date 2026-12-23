@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
-from typing import Dict, List, Literal, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 from data.crops import Crop, Stage, get_crop
 
@@ -44,6 +44,22 @@ FERTILIZERS: Dict[str, Tuple[float, float, float]] = {
     "Üre (46-0-0)": (0.46, 0.0, 0.0),
     "Amonyum Sülfat (21-0-0)": (0.21, 0.0, 0.0),
     "Potasyum Sülfat (0-0-50)": (0.0, 0.0, 0.50),
+}
+
+# Tek seferlik sulama için agronomi açısından güvenli brüt üst sınırlar (mm)
+MAX_SINGLE_IRRIGATION_GROSS_MM: Dict[str, float] = {
+    "domates": 35.0,
+    "bugday": 40.0,
+}
+DEFAULT_MAX_SINGLE_IRRIGATION_GROSS_MM = 35.0
+
+# Tek seferlik gübreleme için güvenli saf besin üst sınırları (kg/da)
+MAX_SINGLE_FERTILIZER_KG_DA: Dict[str, Dict[str, float]] = {
+    "domates": {"N": 5.0, "P2O5": 6.0, "K2O": 8.0, "total_npk": 15.0},
+    "bugday": {"N": 8.0, "P2O5": 8.0, "K2O": 10.0, "total_npk": 20.0},
+}
+DEFAULT_MAX_SINGLE_FERTILIZER_KG_DA: Dict[str, float] = {
+    "N": 6.0, "P2O5": 6.0, "K2O": 8.0, "total_npk": 16.0,
 }
 
 
@@ -261,6 +277,20 @@ def effective_rainfall(rain_mm: float, method: Literal["fixed", "usda_scs"] = "f
 # ----------------------------------------------------------------------------
 # Sulama önerisi
 # ----------------------------------------------------------------------------
+def max_single_irrigation_gross_mm(crop: str | Crop, soil: Optional[SoilProperties] = None) -> float:
+    """Ürün ve toprak su tutma kapasitesine göre tek seferlik güvenli brüt sulama üst sınırı (mm)."""
+    c = crop if isinstance(crop, Crop) else get_crop(crop)
+    base = MAX_SINGLE_IRRIGATION_GROSS_MM.get(c.key, DEFAULT_MAX_SINGLE_IRRIGATION_GROSS_MM)
+    if soil is None:
+        return base
+    awc_pct = soil.field_capacity_pct - soil.wilting_point_pct
+    if awc_pct < 15.0:      # kumlu / çok düşük su tutma kapasitesi
+        return round(base * 0.70, 2)
+    if awc_pct < 22.0:      # hafif bünyeli toprak
+        return round(base * 0.85, 2)
+    return base
+
+
 @dataclass(frozen=True)
 class IrrigationPlan:
     crop: str
@@ -278,6 +308,7 @@ class IrrigationPlan:
     predicted_moisture_pct: float
     target_moisture_pct: float
     reasons: Tuple[str, ...] = ()
+    split_application: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -291,6 +322,8 @@ def irrigation_requirement(crop: str | Crop, stage: str, moisture_pct: float, et
 
     Ufuk (horizon_days) sonunda beklenen nem hesaplanır; tükenme RAW'ı aşarsa veya nem
     evrenin alt sınırının altına düşerse, nem evre üst sınırına (≤ FC) tamamlanır.
+    Tek seferlik güvenli brüt üst sınır aşılırsa doz kısıtlanır ve kalan miktar
+    `split_application` alanında bölünmüş uygulama olarak raporlanır.
     efficiency: sistem randımanı (damla ~0.90, yağmurlama ~0.75, salma ~0.60).
     """
     soil = soil or SoilProperties()
@@ -323,13 +356,42 @@ def irrigation_requirement(crop: str | Crop, stage: str, moisture_pct: float, et
     if peff > 0:
         reasons.append(f"Beklenen efektif yağış {peff:.1f} mm hesaba katıldı.")
 
-    net = max(0.0, (target - predicted) * mm_per_pct) if trigger else 0.0
-    if trigger and net == 0.0:
+    raw_net = max(0.0, (target - predicted) * mm_per_pct) if trigger else 0.0
+    if trigger and raw_net == 0.0:
         trigger = False
         reasons.append("Hedef nem zaten sağlanıyor; sulama gerekmiyor.")
     if not trigger and not reasons:
         reasons.append(f"Nem yeterli (tahmini %{predicted:.1f}, tükenme {dr:.1f} mm < RAW {raw:.1f} mm).")
-    gross = net / eff
+    raw_gross = raw_net / eff
+
+    max_gross = max_single_irrigation_gross_mm(c, soil)
+    split_application: Optional[Dict[str, Any]] = None
+    if trigger and raw_gross > max_gross + 1e-6:
+        gross = max_gross
+        net = gross * eff
+        remaining_gross = raw_gross - gross
+        remaining_net = raw_net - net
+        recommended_days = math.ceil(raw_gross / max_gross)
+        split_application = {
+            "capped": True,
+            "max_single_gross_mm": round(max_gross, 2),
+            "total_required_net_mm": round(raw_net, 2),
+            "total_required_gross_mm": round(raw_gross, 2),
+            "applied_net_mm": round(net, 2),
+            "applied_gross_mm": round(gross, 2),
+            "remaining_net_mm": round(remaining_net, 2),
+            "remaining_gross_mm": round(remaining_gross, 2),
+            "recommended_split_days": recommended_days,
+            "remaining_applications": recommended_days - 1,
+        }
+        reasons.append(
+            f"Hesaplanan toplam sulama ihtiyacı {raw_gross:.1f} mm brüt tek seferlik güvenli üst sınırı "
+            f"({max_gross:.1f} mm) aştığı için ilk uygulama {gross:.1f} mm ile sınırlandırıldı; "
+            f"kalan {remaining_gross:.1f} mm brüt toplam {recommended_days} güne bölünerek uygulanmalıdır."
+        )
+    else:
+        net = raw_net
+        gross = raw_gross
 
     return IrrigationPlan(
         crop=c.key, stage=s.key, irrigate=trigger, net_mm=round(net, 2), gross_mm=round(gross, 2),
@@ -337,6 +399,7 @@ def irrigation_requirement(crop: str | Crop, stage: str, moisture_pct: float, et
         etc_mm=round(etc, 2), effective_rain_mm=round(peff, 2), depletion_mm=round(dr, 2),
         taw_mm=round(taw, 2), raw_mm=round(raw, 2), predicted_moisture_pct=round(predicted, 2),
         target_moisture_pct=round(target, 2), reasons=tuple(reasons),
+        split_application=split_application,
     )
 
 
@@ -414,6 +477,12 @@ def sufficiency_factor(soil_ppm: float, optimal_ppm: float) -> float:
     return pts[0][1]
 
 
+def max_single_fertilizer_limits(crop: str | Crop) -> Dict[str, float]:
+    """Ürün için tek seferlik güvenli saf NPK üst sınırlarını (kg/da) döndürür."""
+    c = crop if isinstance(crop, Crop) else get_crop(crop)
+    return dict(MAX_SINGLE_FERTILIZER_KG_DA.get(c.key, DEFAULT_MAX_SINGLE_FERTILIZER_KG_DA))
+
+
 @dataclass(frozen=True)
 class FertilizerPlan:
     crop: str
@@ -425,6 +494,7 @@ class FertilizerPlan:
     splits: int
     factors: Dict[str, float]
     warnings: Tuple[str, ...] = ()
+    split_application: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -501,10 +571,55 @@ def fertilizer_plan(crop: str | Crop, stage: str, soil_n_ppm: float, soil_p_ppm:
                             "element eksikliği izlenmeli.")
 
     products = {k: round(v, 2) for k, v in products.items() if v > 0}
-    nutrients = {"N": round(max(n_need, n_supplied), 2), "P2O5": round(p_need, 2), "K2O": round(k_need, 2)}
+    n_total = max(n_need, n_supplied)
+    nutrients = {"N": round(n_total, 2), "P2O5": round(p_need, 2), "K2O": round(k_need, 2)}
+
+    effective_splits = splits
+    split_application: Optional[Dict[str, Any]] = None
+    if products:
+        limits = max_single_fertilizer_limits(c)
+        npk_total = n_total + p_need + k_need
+        checks = (
+            ("N", n_total, limits["N"]),
+            ("P2O5", p_need, limits["P2O5"]),
+            ("K2O", k_need, limits["K2O"]),
+            ("Toplam NPK", npk_total, limits["total_npk"]),
+        )
+        exceeded: List[str] = []
+        required_splits = splits
+        for label, amount, limit in checks:
+            if amount / splits > limit + 1e-6:
+                exceeded.append(f"{label} {amount / splits:.2f} > {limit:.1f} kg/da")
+                required_splits = max(required_splits, math.ceil(amount / limit))
+        if required_splits > splits:
+            effective_splits = required_splits
+            per_app = {k: round(v / effective_splits, 2) for k, v in products.items()}
+            remaining = {k: round(max(0.0, v - per_app[k]), 2) for k, v in products.items()}
+            split_application = {
+                "capped": True,
+                "requested_splits": splits,
+                "recommended_splits": effective_splits,
+                "remaining_applications": effective_splits - 1,
+                "exceeded_limits": tuple(exceeded),
+                "single_application_limits_kg_da": limits,
+                "per_application_nutrients_kg_da": {
+                    k: round(v / effective_splits, 2) for k, v in nutrients.items()
+                },
+                "remaining_products_kg_da": remaining,
+            }
+            warnings.append(
+                f"Tek seferlik güvenli gübre üst sınırı aşıldı ({', '.join(exceeded)}): "
+                f"uygulama {splits} yerine {effective_splits} bölünmüş doza ayrıldı."
+            )
+        else:
+            per_app = {k: round(v / effective_splits, 2) for k, v in products.items()}
+    else:
+        per_app = {}
+
     return FertilizerPlan(
         crop=c.key, stage=s.key, nutrients_kg_da=nutrients, products_kg_da=products,
         products_total_kg={k: round(v * area, 2) for k, v in products.items()},
-        per_application_kg_da={k: round(v / splits, 2) for k, v in products.items()},
-        splits=splits, factors={k: round(v, 3) for k, v in f.items()}, warnings=tuple(warnings),
+        per_application_kg_da=per_app,
+        splits=effective_splits, factors={k: round(v, 3) for k, v in f.items()},
+        warnings=tuple(warnings), split_application=split_application,
     )

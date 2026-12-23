@@ -287,7 +287,8 @@ def test_water_per_target_day_metric_and_zero_division_safety():
 
 
 def test_partial_refill_reduces_per_irrigation_dose_and_validates_fraction():
-    common = dict(crop="domates", stage="ciceklenme", days=8, area_da=5.0, climate_profile="kurak", initial_moisture=25.0, seed=7)
+    # Tek seferlik üst sınırın (35 mm brüt) altında doz üreten senaryo (domates/ekim)
+    common = dict(crop="domates", stage="ekim", days=8, area_da=5.0, climate_profile="kurak", initial_moisture=34.5, seed=7)
     r_full = run_benchmark(**common)
     r_80 = run_benchmark(**common, partial_refill=True)
     r_75 = run_benchmark(**common, refill_fraction=0.75)
@@ -296,10 +297,23 @@ def test_partial_refill_reduces_per_irrigation_dose_and_validates_fraction():
     assert r_80.agent_refill_fraction == pytest.approx(0.80)
     assert r_75.agent_refill_fraction == pytest.approx(0.75)
 
-    # Aynı başlangıç neminde ilk sulama gününde kısmi doldurma daha az brüt su uygular
-    assert 0.0 < r_75.daily[0].smart_irr_gross_mm < r_80.daily[0].smart_irr_gross_mm < r_full.daily[0].smart_irr_gross_mm
+    # Aynı başlangıç neminde ilk sulama gününde kısmi doldurma daha az brüt su uygular ve üst sınırın altındadır
+    assert (
+        0.0
+        < r_75.daily[0].smart_irr_gross_mm
+        < r_80.daily[0].smart_irr_gross_mm
+        < r_full.daily[0].smart_irr_gross_mm
+        < 35.0
+    )
     assert "kısmi doldurma" in r_80.to_markdown()
     assert "tam doldurma" in r_full.to_markdown()
+
+    # Aşırı kuru durumda kısmi doldurma da tek seferlik güvenli brüt üst sınıra (35 mm) uyar
+    extreme = dict(crop="domates", stage="ciceklenme", days=3, area_da=5.0, climate_profile="kurak", initial_moisture=20.0, seed=7)
+    r_ext_full = run_benchmark(**extreme)
+    r_ext_80 = run_benchmark(**extreme, partial_refill=True)
+    assert r_ext_full.daily[0].smart_irr_gross_mm == pytest.approx(35.0)
+    assert r_ext_80.daily[0].smart_irr_gross_mm == pytest.approx(35.0)
 
     for bad in (0.0, -0.1, 1.2):
         with pytest.raises(ValueError):
