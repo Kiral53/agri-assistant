@@ -8,6 +8,7 @@ Kapsanan senaryolar:
   5. Cooldown aktif / bastırıldı (`active` / `suppressed`) + örnekler arası SQLite hafıza kalıcılığı
   6. Cooldown bozuldu (`broken_by_threshold`: nem düşüşü, kritik nem eşiği, NPK düşüşü) ve süre dolması (`expired`)
   7. Etkileşimli CLI onay yöneticisi (`CLIApprovalHandler`) ve şema doğrulamaları
+  8. Eşik ve sensör anomalisi tabanlı HITL tetikleyicileri (rutin akışın kilitlenmemesi, anomali ve bölünmüş/yüksek doz)
 
 Çalıştırma: proje kökünden `python -m pytest tests -q`
 """
@@ -24,10 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from data.logger import LogStore
+from tools.calculator import SoilProperties
 from tools.iot_mock import SoilSensorSimulator
 from tools.weather import MockWeatherProvider, WeatherService
 from workflow.cooldown import CooldownConfig, CooldownManager, SensorSnapshot
-from workflow.hitl import ApprovalProposal, CLIApprovalHandler, UserDecision
+from workflow.hitl import ApprovalProposal, CLIApprovalHandler, HITLTriggerConfig, UserDecision
 from workflow.pipeline import AgriPipeline, FieldConfig, SimulatedSensorSource, StaticSensorSource
 from workflow.report import STEP_ORDER
 
@@ -46,6 +48,7 @@ def _static_readings(
     ph: float = 6.5,
     ts: datetime = T0,
     n_points: int = 6,
+    temp: float = 26.0,
 ) -> list[dict]:
     # Hafif dalgalanma ekleyerek sensör ajanının "donmuş sensör" uyarısı üretmesini önler
     offsets = [-0.15, -0.05, 0.10, -0.10, 0.15, 0.0]
@@ -58,7 +61,7 @@ def _static_readings(
             "k": npk[2],
             "ec": ec,
             "ph": ph,
-            "temp": 26.0,
+            "temp": temp,
         }
         for i in range(n_points)
     ]
@@ -414,3 +417,277 @@ def test_cooldown_breaks_when_crossing_critical_moisture_even_with_small_drop():
     )
     assert ev.status == "broken_by_threshold" and not ev.suppressed
     assert "kritik sınırın" in ev.reason
+
+
+# ----------------------------------------------------------------------------
+# 8. Eşik ve Sensör Anomalisi Tabanlı HITL Tetikleyicileri
+# ----------------------------------------------------------------------------
+class _TrackingSensorSource(StaticSensorSource):
+    """Testlerde uygulanan sulama/gübreleme eylemlerini izler."""
+
+    def __init__(self, readings):
+        super().__init__(readings)
+        self.irrigations: List[float] = []
+        self.fertilizations: List[tuple[float, float, float]] = []
+
+    def apply_irrigation(self, net_mm: float) -> None:
+        self.irrigations.append(net_mm)
+
+    def apply_fertilizer(self, n: float, p2o5: float, k2o: float) -> None:
+        self.fertilizations.append((n, p2o5, k2o))
+
+
+def test_hitl_triggers_do_not_lock_routine_low_risk_decisions():
+    logs = LogStore(":memory:")
+    handler_calls: List[str] = []
+
+    def counting_handler(proposal: ApprovalProposal) -> UserDecision:
+        handler_calls.append(proposal.action_type)
+        return UserDecision(status="approved", reason="Onay")
+
+    # Rutin / düşük riskli senaryo: domates ekim evresi (~18-20 mm brüt sulama, ~12.3 kg/da ticari gübre, split yok)
+    cfg = FieldConfig(
+        crop="domates",
+        stage="ekim",
+        area_da=2.0,
+        soil=SoilProperties(field_capacity_pct=34.0, wilting_point_pct=10.0),
+        irrigation_efficiency=0.90,
+    )
+    src = _TrackingSensorSource(
+        _static_readings(moisture=28.2, npk=(45.0, 25.0, 180.0), ec=1.2, ph=6.5, temp=24.0, ts=T0)
+    )
+    pipe = AgriPipeline(
+        cfg,
+        weather=_weather(base_temp=22.0, amp=6.0, humidity=55.0, rain_mm=0.0),
+        sensor_source=src,
+        vector_store=None,
+        llm=None,
+        log_store=logs,
+        approval_handler=counting_handler,
+        hitl_trigger_config=HITLTriggerConfig(),
+    )
+    report = pipe.run(reference_time=T0, apply_actions=True)
+
+    assert report.irrigation is not None and report.irrigation["irrigate"] is True
+    assert report.irrigation["split_application"] is None
+    assert report.fertilization is not None and report.fertilization["split_application"] is None
+    assert handler_calls == []
+    assert report.approvals == []
+    assert report.hitl_enabled is False
+    assert len(src.irrigations) == 1 and src.irrigations[0] == pytest.approx(report.irrigation["net_mm"])
+    assert len(src.fertilizations) == 1
+    assert {"sulama", "gubreleme"} <= {d["action"] for d in logs.recent_decisions()}
+    assert all(a.approval_status == "auto" for a in report.actions if a.kind in ("sulama", "gubreleme"))
+
+
+def test_hitl_triggers_on_sensor_anomalies_moisture_temp_and_ec():
+    cfg = FieldConfig(
+        crop="domates",
+        stage="ekim",
+        area_da=2.0,
+        soil=SoilProperties(field_capacity_pct=34.0, wilting_point_pct=10.0),
+        irrigation_efficiency=0.90,
+    )
+    mild_weather = _weather(base_temp=22.0, amp=6.0, humidity=55.0, rain_mm=0.0)
+
+    # 8a. Toprak nemi < %5 (%3.0): require_approval=False olsa dahi sensör anomalisi güvenlik kapısı HITL ister
+    src_low = _TrackingSensorSource(
+        _static_readings(moisture=3.0, npk=(45.0, 25.0, 180.0), ec=1.2, ph=6.5, temp=24.0, ts=T0)
+    )
+    pipe_low = AgriPipeline(
+        cfg,
+        weather=mild_weather,
+        sensor_source=src_low,
+        vector_store=None,
+        llm=None,
+        log_store=LogStore(":memory:"),
+        require_approval=False,
+    )
+    r_low = pipe_low.run(reference_time=T0, apply_actions=True)
+
+    assert r_low.hitl_enabled is True
+    assert len(r_low.pending_approvals()) == 2
+    assert src_low.irrigations == [] and src_low.fertilizations == []
+    ap_irr_low = r_low.approval_for("sulama")
+    assert ap_irr_low is not None and ap_irr_low.status == "pending"
+    assert any(t["code"] == "SENSOR_MOISTURE_EXTREME_LOW" for t in ap_irr_low.proposed_details["hitl_triggers"])
+    assert any("Sensör anomalisi" in w and "nem" in w.lower() for w in r_low.warnings)
+
+    # 8b. Toprak nemi > %95 (%97.5): sulama gerekmez ama rutin gübreleme anomali nedeniyle HITL'e düşer
+    src_high = _TrackingSensorSource(
+        _static_readings(moisture=97.5, npk=(45.0, 25.0, 180.0), ec=1.2, ph=6.5, temp=24.0, ts=T0)
+    )
+    pipe_high = AgriPipeline(
+        cfg,
+        weather=mild_weather,
+        sensor_source=src_high,
+        vector_store=None,
+        llm=None,
+        log_store=LogStore(":memory:"),
+        hitl_trigger_config=HITLTriggerConfig(),
+    )
+    r_high = pipe_high.run(reference_time=T0, apply_actions=True)
+
+    assert r_high.irrigation is not None and r_high.irrigation["irrigate"] is False
+    ap_fert_high = r_high.approval_for("gubreleme")
+    assert ap_fert_high is not None and ap_fert_high.status == "pending"
+    assert src_high.fertilizations == []
+    assert any(t["code"] == "SENSOR_MOISTURE_EXTREME_HIGH" for t in ap_fert_high.proposed_details["hitl_triggers"])
+    assert any("Sensör anomalisi" in w and "97.5" in w for w in r_high.warnings)
+
+    # 8c. Negatif sıcaklık (-4.0 °C): rutin dozlar bile otomatik uygulanmaz, HITL ve uyarı üretilir
+    src_cold = _TrackingSensorSource(
+        _static_readings(moisture=28.2, npk=(45.0, 25.0, 180.0), ec=1.2, ph=6.5, temp=-4.0, ts=T0)
+    )
+    pipe_cold = AgriPipeline(
+        cfg,
+        weather=mild_weather,
+        sensor_source=src_cold,
+        vector_store=None,
+        llm=None,
+        log_store=LogStore(":memory:"),
+        hitl_trigger_config=HITLTriggerConfig(),
+    )
+    r_cold = pipe_cold.run(reference_time=T0, apply_actions=True)
+
+    assert len(r_cold.pending_approvals()) == 2
+    assert src_cold.irrigations == [] and src_cold.fertilizations == []
+    ap_irr_cold = r_cold.approval_for("sulama")
+    assert ap_irr_cold is not None
+    assert any(t["code"] == "SENSOR_TEMP_EXTREME_LOW" for t in ap_irr_cold.proposed_details["hitl_triggers"])
+    assert any("sıcaklık" in w.lower() for w in r_cold.warnings)
+
+    # 8d. Aşırı yüksek EC (4.2 dS/m >= domates 1.5 * 2.5 = 3.75 dS/m): rutin sulama HITL'e düşer
+    src_ec = _TrackingSensorSource(
+        _static_readings(moisture=28.2, npk=(45.0, 25.0, 180.0), ec=4.2, ph=6.5, temp=24.0, ts=T0)
+    )
+    pipe_ec = AgriPipeline(
+        cfg,
+        weather=mild_weather,
+        sensor_source=src_ec,
+        vector_store=None,
+        llm=None,
+        log_store=LogStore(":memory:"),
+        hitl_trigger_config=HITLTriggerConfig(),
+    )
+    r_ec = pipe_ec.run(reference_time=T0, apply_actions=True)
+
+    ap_irr_ec = r_ec.approval_for("sulama")
+    assert ap_irr_ec is not None and ap_irr_ec.status == "pending"
+    assert src_ec.irrigations == []
+    assert any(t["code"] == "SENSOR_EC_EXTREME_HIGH" for t in ap_irr_ec.proposed_details["hitl_triggers"])
+    assert any("EC" in w and "Sensör anomalisi" in w for w in r_ec.warnings)
+
+
+def test_hitl_triggers_on_split_application_and_custom_dose_thresholds():
+    cfg_split = FieldConfig(crop="domates", stage="ciceklenme", area_da=2.0)
+
+    # 8e. Sulama split_application tetikleyicisi (üst sınıra takılan sulama -> HITL zorunlu)
+    src_irr_split = _TrackingSensorSource(
+        _static_readings(moisture=24.0, npk=(100.0, 60.0, 400.0), ec=1.2, ph=6.5, temp=25.0, ts=T0)
+    )
+    pipe_irr_split = AgriPipeline(
+        cfg_split,
+        weather=_weather(),
+        sensor_source=src_irr_split,
+        vector_store=None,
+        llm=None,
+        log_store=LogStore(":memory:"),
+        hitl_trigger_config=HITLTriggerConfig(max_auto_irrigation_gross_mm=None),
+    )
+    r_irr_split = pipe_irr_split.run(reference_time=T0, apply_actions=True)
+
+    assert r_irr_split.irrigation is not None
+    assert r_irr_split.irrigation["split_application"] is not None
+    assert r_irr_split.irrigation["split_application"]["capped"] is True
+    ap_irr = r_irr_split.approval_for("sulama")
+    assert ap_irr is not None and ap_irr.status == "pending"
+    assert src_irr_split.irrigations == []
+    assert any(t["code"] == "IRRIGATION_SPLIT_APPLICATION" for t in ap_irr.proposed_details["hitl_triggers"])
+    assert any("Bölünmüş sulama" in w for w in r_irr_split.warnings)
+
+    # Kullanıcı onayladıktan sonra uygulanır
+    resolved = pipe_irr_split.resolve_approval(
+        ap_irr.approval_id,
+        UserDecision(status="approved", reason="Bölünmüş ilk sulama dozu uygun"),
+        decided_ts=T0 + timedelta(minutes=15),
+        apply_actions=True,
+    )
+    assert resolved.status == "approved"
+    assert len(src_irr_split.irrigations) == 1
+    assert src_irr_split.irrigations[0] == pytest.approx(r_irr_split.irrigation["net_mm"])
+
+    # 8f. Gübreleme split_application tetikleyicisi (üst sınıra takılan gübre -> HITL zorunlu)
+    src_fert_split = _TrackingSensorSource(
+        _static_readings(moisture=36.0, npk=(20.0, 10.0, 90.0), ec=1.2, ph=6.5, temp=25.0, ts=T0)
+    )
+    pipe_fert_split = AgriPipeline(
+        cfg_split,
+        weather=_weather(),
+        sensor_source=src_fert_split,
+        vector_store=None,
+        llm=None,
+        log_store=LogStore(":memory:"),
+        hitl_trigger_config=HITLTriggerConfig(
+            max_auto_fertilization_kg_da=None,
+            max_auto_fertilization_npk_kg_da=None,
+        ),
+    )
+    r_fert_split = pipe_fert_split.run(reference_time=T0, apply_actions=True)
+
+    assert r_fert_split.irrigation is not None and r_fert_split.irrigation["irrigate"] is False
+    assert r_fert_split.fertilization is not None
+    assert r_fert_split.fertilization["split_application"] is not None
+    assert r_fert_split.fertilization["split_application"]["capped"] is True
+    ap_fert = r_fert_split.approval_for("gubreleme")
+    assert ap_fert is not None and ap_fert.status == "pending"
+    assert src_fert_split.fertilizations == []
+    assert any(t["code"] == "FERTILIZATION_SPLIT_APPLICATION" for t in ap_fert.proposed_details["hitl_triggers"])
+    assert any("Bölünmüş gübreleme" in w for w in r_fert_split.warnings)
+
+    # 8g. Yapılandırılabilir kritik doz eşiği: yalnızca eşiği aşan sulama kilitlenir, rutin gübre otomatik çalışır
+    cfg_routine = FieldConfig(
+        crop="domates",
+        stage="ekim",
+        area_da=2.0,
+        soil=SoilProperties(field_capacity_pct=34.0, wilting_point_pct=10.0),
+        irrigation_efficiency=0.90,
+    )
+    src_mix = _TrackingSensorSource(
+        _static_readings(moisture=28.2, npk=(45.0, 25.0, 180.0), ec=1.2, ph=6.5, temp=24.0, ts=T0)
+    )
+    pipe_mix = AgriPipeline(
+        cfg_routine,
+        weather=_weather(base_temp=22.0, amp=6.0, humidity=55.0, rain_mm=0.0),
+        sensor_source=src_mix,
+        vector_store=None,
+        llm=None,
+        log_store=LogStore(":memory:"),
+        hitl_trigger_config=HITLTriggerConfig(
+            max_auto_irrigation_gross_mm=15.0,
+            max_auto_fertilization_kg_da=25.0,
+            max_auto_fertilization_npk_kg_da=12.0,
+        ),
+    )
+    r_mix = pipe_mix.run(reference_time=T0, apply_actions=True)
+
+    assert r_mix.irrigation is not None and r_mix.irrigation["split_application"] is None
+    ap_irr_mix = r_mix.approval_for("sulama")
+    assert ap_irr_mix is not None and ap_irr_mix.status == "pending"
+    assert any(t["code"] == "IRRIGATION_HIGH_DOSE" for t in ap_irr_mix.proposed_details["hitl_triggers"])
+    assert src_mix.irrigations == []
+    assert r_mix.approval_for("gubreleme") is None
+    assert len(src_mix.fertilizations) == 1
+    fert_act = next(a for a in r_mix.actions if a.kind == "gubreleme")
+    assert fert_act.approval_status == "auto"
+
+
+def test_hitl_trigger_config_validation():
+    with pytest.raises(ValueError):
+        HITLTriggerConfig(min_moisture_pct=96.0, max_moisture_pct=95.0)
+    with pytest.raises(ValueError):
+        HITLTriggerConfig(min_temp_c=40.0, max_temp_c=10.0)
+    with pytest.raises(ValueError):
+        HITLTriggerConfig(max_ec_ds_m=0.0)
+    with pytest.raises(ValueError):
+        HITLTriggerConfig(max_auto_irrigation_gross_mm=-1.0)

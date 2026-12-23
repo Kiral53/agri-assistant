@@ -13,6 +13,8 @@ onaylayabilir, reddedebilir veya dozu düzenleyebilir.
 from __future__ import annotations
 
 import logging
+import math
+import statistics
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, time as dt_time
@@ -31,7 +33,19 @@ from tools.calculator import SoilProperties
 from tools.iot_mock import SoilSensorSimulator
 from tools.weather import WeatherService
 from workflow.cooldown import CooldownConfig, CooldownEvaluation, CooldownManager, SensorSnapshot
-from workflow.hitl import ApprovalHandler, ApprovalProposal, ApprovalRecord, HITLManager, UserDecision
+from workflow.hitl import (
+    ApprovalHandler,
+    ApprovalProposal,
+    ApprovalRecord,
+    HITLManager,
+    HITLTriggerConfig,
+    HITLTriggerEvaluation,
+    HITLTriggerReason,
+    UserDecision,
+    detect_sensor_anomalies,
+    evaluate_fertilization_triggers,
+    evaluate_irrigation_triggers,
+)
 from workflow.report import ActionItem, DailyReport, StepRecord
 
 logger = logging.getLogger(__name__)
@@ -114,11 +128,14 @@ class StaticSensorSource:
 class PipelineState:
     climate: Optional[ClimateAssessment] = None
     sensor: Optional[SensorAssessment] = None
+    sensor_temp_c: Optional[float] = None
     guidance: Optional[AgronomicGuidance] = None
     irrigation: Optional[calc.IrrigationPlan] = None
     fertilization: Optional[calc.FertilizerPlan] = None
     cooldowns: List[CooldownEvaluation] = field(default_factory=list)
     approvals: List[ApprovalRecord] = field(default_factory=list)
+    sensor_anomalies: List[HITLTriggerReason] = field(default_factory=list)
+    hitl_triggers: List[HITLTriggerEvaluation] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     steps: List[StepRecord] = field(default_factory=list)
 
@@ -127,6 +144,9 @@ class PipelineState:
 
     def approval_for(self, action_type: str) -> Optional[ApprovalRecord]:
         return next((a for a in self.approvals if a.action_type == action_type), None)
+
+    def trigger_for(self, action_type: str) -> Optional[HITLTriggerEvaluation]:
+        return next((t for t in self.hitl_triggers if t.action_type == action_type), None)
 
 
 class AgriPipeline:
@@ -144,6 +164,7 @@ class AgriPipeline:
         cooldown_config: Optional[CooldownConfig] = None,
         cooldown_manager: Optional[CooldownManager] = None,
         hitl_manager: Optional[HITLManager] = None,
+        hitl_trigger_config: Optional[HITLTriggerConfig] = None,
     ):
         self.config = config
         self.weather = weather or WeatherService()
@@ -154,9 +175,26 @@ class AgriPipeline:
         self.reports_dir = Path(reports_dir) if reports_dir else None
 
         if require_approval is None:
-            self.require_approval = (approval_handler is not None) or (hitl_manager is not None)
+            if hitl_trigger_config is not None:
+                self.require_approval = False
+            else:
+                self.require_approval = (approval_handler is not None) or (hitl_manager is not None)
         else:
             self.require_approval = bool(require_approval)
+
+        if hitl_trigger_config is not None:
+            self.hitl_triggers = hitl_trigger_config
+        elif self.require_approval:
+            self.hitl_triggers = HITLTriggerConfig(enabled=True)
+        else:
+            # Saf otomatik modda mevcut akış ve benchmark uyumluluğu korunur;
+            # fiziksel sensör anomalileri güvenlik kapısı olarak varsayılan açıktır,
+            # doz/bölünmüş uygulama tetikleyicileri hitl_trigger_config ile etkinleştirilir.
+            self.hitl_triggers = HITLTriggerConfig(
+                enabled=True,
+                check_sensor_anomalies=True,
+                check_dose_thresholds=False,
+            )
 
         self.cooldown = cooldown_manager or CooldownManager(config=cooldown_config, log_store=self.log_store)
         self.hitl = hitl_manager or HITLManager(log_store=self.log_store, handler=approval_handler)
@@ -207,6 +245,42 @@ class AgriPipeline:
         state.steps.append(StepRecord(name=name, status=status,
                                       duration_ms=round((time.perf_counter() - t0) * 1000, 1), detail=detail))
 
+    @staticmethod
+    def _extract_sensor_temp_c(readings: Sequence[Dict[str, Any]], window: int = 5) -> Optional[float]:
+        """Son sensör okumalarındaki geçerli sıcaklık değerlerinin medyanını döndürür."""
+        def _sort_key(r: Dict[str, Any]) -> datetime:
+            ts = r.get("timestamp")
+            if isinstance(ts, datetime):
+                return ts
+            if isinstance(ts, str):
+                try:
+                    return datetime.fromisoformat(ts)
+                except ValueError:
+                    return datetime.min
+            return datetime.min
+
+        ordered = sorted(readings, key=_sort_key)
+        temps: List[float] = []
+        for r in ordered[-window:]:
+            val = r.get("temp")
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                continue
+            fval = float(val)
+            if math.isfinite(fval):
+                temps.append(fval)
+        if not temps:
+            return None
+        return round(statistics.median(temps), 2)
+
+    @staticmethod
+    def _serialize_split_application(split: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if not split:
+            return None
+        out = dict(split)
+        if "exceeded_limits" in out and isinstance(out["exceeded_limits"], tuple):
+            out["exceeded_limits"] = list(out["exceeded_limits"])
+        return out
+
     # ---- 1. Veri Getirme ----
     def _fetch(self, st: PipelineState, day_of_year: int) -> str:
         cfg, stage = self.config, self.config.stage_obj
@@ -215,6 +289,7 @@ class AgriPipeline:
         st.climate = self.climate_agent.run(current, forecast, cfg.crop, stage.key, cfg.latitude,
                                             day_of_year, cfg.elevation_m)
         readings = self.sensor_source.get_readings()
+        st.sensor_temp_c = self._extract_sensor_temp_c(readings)
         if self.log_store:
             for r in readings:
                 try:
@@ -275,6 +350,18 @@ class AgriPipeline:
         snap = SensorSnapshot.from_assessment(st.sensor)
         summary_parts: List[str] = []
 
+        sensor_anomalies = detect_sensor_anomalies(
+            st.sensor,
+            self.hitl_triggers,
+            crop_ec_max=cfg.crop_obj.ec_max,
+            sensor_temp_c=st.sensor_temp_c,
+            climate_temp_min_c=st.climate.temp_min_c if st.climate else None,
+            climate_temp_max_c=st.climate.temp_max_c if st.climate else None,
+        )
+        st.sensor_anomalies = list(sensor_anomalies)
+        for anom in sensor_anomalies:
+            st.warnings.append(anom.message)
+
         # 4a. Sulama Cooldown + HITL
         if st.irrigation is not None and st.irrigation.irrigate:
             ip = st.irrigation
@@ -286,7 +373,40 @@ class AgriPipeline:
             else:
                 if cd_irr.status in ("broken_by_threshold", "warn_only"):
                     st.warnings.append(cd_irr.reason)
-                if self.require_approval:
+                irr_eval = evaluate_irrigation_triggers(
+                    ip,
+                    sensor_anomalies,
+                    self.hitl_triggers,
+                    always_require=self.require_approval,
+                )
+                st.hitl_triggers.append(irr_eval)
+                for r in irr_eval.reasons:
+                    if r.kind != "sensor_anomaly":
+                        st.warnings.append(r.message)
+
+                if irr_eval.require_approval:
+                    proposed_details: Dict[str, Any] = {
+                        "net_mm": ip.net_mm,
+                        "gross_mm": ip.gross_mm,
+                        "efficiency": cfg.irrigation_efficiency,
+                        "area_da": cfg.area_da,
+                        "volume_m3_per_da": ip.volume_m3_per_da,
+                        "total_volume_m3": ip.total_volume_m3,
+                    }
+                    split_data = self._serialize_split_application(ip.split_application)
+                    if split_data is not None:
+                        proposed_details["split_application"] = split_data
+                    if irr_eval.reasons:
+                        proposed_details["hitl_triggers"] = [r.model_dump() for r in irr_eval.reasons]
+
+                    base_reason = " ".join(ip.reasons)
+                    trigger_note = irr_eval.summary_text()
+                    system_reason = (
+                        f"{base_reason} [HITL Tetikleyici: {trigger_note}]".strip()
+                        if trigger_note
+                        else base_reason
+                    )
+
                     prop = ApprovalProposal(
                         created_ts=decision_ts,
                         crop=cfg.crop,
@@ -294,15 +414,8 @@ class AgriPipeline:
                         action_type="sulama",
                         proposed_amount=ip.gross_mm,
                         unit="mm (brüt)",
-                        proposed_details={
-                            "net_mm": ip.net_mm,
-                            "gross_mm": ip.gross_mm,
-                            "efficiency": cfg.irrigation_efficiency,
-                            "area_da": cfg.area_da,
-                            "volume_m3_per_da": ip.volume_m3_per_da,
-                            "total_volume_m3": ip.total_volume_m3,
-                        },
-                        system_reason=" ".join(ip.reasons),
+                        proposed_details=proposed_details,
+                        system_reason=system_reason,
                         sensor_snapshot=snap,
                     )
                     rec = self.hitl.submit(prop, decided_ts=decision_ts)
@@ -346,8 +459,43 @@ class AgriPipeline:
             else:
                 if cd_fert.status in ("broken_by_threshold", "warn_only"):
                     st.warnings.append(cd_fert.reason)
-                if self.require_approval:
+                fert_eval = evaluate_fertilization_triggers(
+                    fp,
+                    sensor_anomalies,
+                    self.hitl_triggers,
+                    always_require=self.require_approval,
+                )
+                st.hitl_triggers.append(fert_eval)
+                for r in fert_eval.reasons:
+                    if r.kind != "sensor_anomaly":
+                        st.warnings.append(r.message)
+
+                if fert_eval.require_approval:
                     total_prod = round(sum(fp.products_kg_da.values()), 2)
+                    proposed_details = {
+                        "nutrients_kg_da": dict(fp.nutrients_kg_da),
+                        "products_kg_da": dict(fp.products_kg_da),
+                        "products_total_kg": dict(fp.products_total_kg),
+                        "per_application_kg_da": dict(fp.per_application_kg_da),
+                        "splits": fp.splits,
+                        "area_da": cfg.area_da,
+                    }
+                    split_data = self._serialize_split_application(fp.split_application)
+                    if split_data is not None:
+                        proposed_details["split_application"] = split_data
+                    if fert_eval.reasons:
+                        proposed_details["hitl_triggers"] = [r.model_dump() for r in fert_eval.reasons]
+
+                    base_reason = "Saf besin: " + ", ".join(
+                        f"{k} {v:g} kg/da" for k, v in fp.nutrients_kg_da.items()
+                    )
+                    trigger_note = fert_eval.summary_text()
+                    system_reason = (
+                        f"{base_reason} [HITL Tetikleyici: {trigger_note}]".strip()
+                        if trigger_note
+                        else base_reason
+                    )
+
                     prop = ApprovalProposal(
                         created_ts=decision_ts,
                         crop=cfg.crop,
@@ -355,15 +503,8 @@ class AgriPipeline:
                         action_type="gubreleme",
                         proposed_amount=total_prod,
                         unit="kg/da",
-                        proposed_details={
-                            "nutrients_kg_da": dict(fp.nutrients_kg_da),
-                            "products_kg_da": dict(fp.products_kg_da),
-                            "products_total_kg": dict(fp.products_total_kg),
-                            "per_application_kg_da": dict(fp.per_application_kg_da),
-                            "splits": fp.splits,
-                            "area_da": cfg.area_da,
-                        },
-                        system_reason="Saf besin: " + ", ".join(f"{k} {v:g} kg/da" for k, v in fp.nutrients_kg_da.items()),
+                        proposed_details=proposed_details,
+                        system_reason=system_reason,
                         sensor_snapshot=snap,
                     )
                     rec = self.hitl.submit(prop, decided_ts=decision_ts)
@@ -398,7 +539,11 @@ class AgriPipeline:
         elif st.fertilization is not None and st.fertilization.products_kg_da and postponed:
             summary_parts.append("gübre:ertelendi(yağış)")
 
-        return ", ".join(summary_parts) if summary_parts else "önerilen aktif eylem yok"
+        if summary_parts:
+            return ", ".join(summary_parts)
+        if sensor_anomalies:
+            return "sensör anomalisi uyarısı üretildi; önerilen aktif eylem yok"
+        return "önerilen aktif eylem yok"
 
     # ---- 5. Günlük Rapor ----
     def _actions(self, st: PipelineState) -> List[ActionItem]:
@@ -435,7 +580,7 @@ class AgriPipeline:
                         amount=ap_irr.proposed_amount,
                         unit=ap_irr.unit,
                         timing=timing,
-                        reason=" ".join(ip.reasons),
+                        reason=ap_irr.system_reason or " ".join(ip.reasons),
                         citations=cites_irr,
                         approval_id=ap_irr.approval_id,
                         approval_status="pending",
@@ -538,13 +683,16 @@ class AgriPipeline:
                     + (f"; {fp.splits} uygulamaya bölünmeli" if fp.splits > 1 else "")
                 )
                 if ap_fert.status == "pending":
+                    trig_list = det.get("hitl_triggers") or []
+                    trig_txt = "; ".join(t["message"] for t in trig_list if isinstance(t, dict) and t.get("message"))
+                    pending_reason = f"{base_reason} [HITL Tetikleyici: {trig_txt}]" if trig_txt else base_reason
                     acts.append(ActionItem(
                         kind="gubreleme",
                         title=f"Gübreleme (ONAY BEKLİYOR): {products}",
                         amount=ap_fert.proposed_amount,
                         unit=ap_fert.unit,
                         timing=fert_timing,
-                        reason=base_reason,
+                        reason=pending_reason,
                         citations=cites_fert,
                         approval_id=ap_fert.approval_id,
                         approval_status="pending",
@@ -634,7 +782,7 @@ class AgriPipeline:
             irrigation=st.irrigation.to_dict() if st.irrigation else None,
             fertilization=st.fertilization.to_dict() if st.fertilization else None,
             approvals=list(st.approvals), cooldowns=list(st.cooldowns),
-            hitl_enabled=self.require_approval,
+            hitl_enabled=self.require_approval or bool(st.approvals),
             actions=actions, warnings=list(dict.fromkeys(warnings)), steps=list(st.steps),
             llm_used=any(x is not None and x.generated_by == "llm" for x in (st.climate, st.sensor, st.guidance)),
         )
@@ -694,7 +842,7 @@ class AgriPipeline:
                 )
 
     def _apply(self, st: PipelineState, stage: str, decision_ts: datetime) -> None:
-        """Yalnızca bastırılmamış ve (HITL açıksa) onaylanmış/düzenlenmiş eylemleri sensör kaynağına uygular."""
+        """Yalnızca bastırılmamış ve (HITL gerekliyse) onaylanmış/düzenlenmiş eylemleri sensör kaynağına uygular."""
         src = self.sensor_source
 
         # Sulama uygulama
@@ -702,7 +850,7 @@ class AgriPipeline:
             cd_irr = st.cooldown_for("sulama")
             ap_irr = st.approval_for("sulama")
             if not (cd_irr and cd_irr.suppressed):
-                if self.require_approval:
+                if ap_irr is not None or self.require_approval:
                     if ap_irr is not None and ap_irr.is_executable and hasattr(src, "apply_irrigation"):
                         net_mm = float(ap_irr.effective_details.get("net_mm", st.irrigation.net_mm))
                         src.apply_irrigation(net_mm)
@@ -716,7 +864,7 @@ class AgriPipeline:
             cd_fert = st.cooldown_for("gubreleme")
             ap_fert = st.approval_for("gubreleme")
             if not (cd_fert and cd_fert.suppressed):
-                if self.require_approval:
+                if ap_fert is not None or self.require_approval:
                     if ap_fert is not None and ap_fert.is_executable and hasattr(src, "apply_fertilizer"):
                         nut = ap_fert.effective_details.get("nutrients_kg_da", st.fertilization.nutrients_kg_da)
                         src.apply_fertilizer(float(nut["N"]), float(nut["P2O5"]), float(nut["K2O"]))

@@ -13,16 +13,381 @@ Tüm kararlar, düzenlenen dozlar ve karar gerekçesi `data/logger.py` (`approva
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
+import math
+from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from agents.schemas import SensorAssessment
 from data.logger import LogStore
 from tools import calculator as calc
 from workflow.cooldown import ActionType, SensorSnapshot
 
 DecisionStatus = Literal["pending", "approved", "rejected", "modified"]
+HITLTriggerKind = Literal["sensor_anomaly", "split_application", "high_dose"]
+
+
+@dataclass(frozen=True)
+class HITLTriggerConfig:
+    """Eşik ve sensör anomalisi tabanlı HITL onay tetikleyici yapılandırması.
+
+    Normal aralıktaki rutin ve düşük riskli kararları kilitlemeden yalnızca:
+      * fiziksel olarak şüpheli / aşırı uç sensör okumalarında (sensör anomalisi),
+      * tek seferlik güvenli üst sınıra takılan bölünmüş uygulamalarda (`split_application`),
+      * veya yapılandırılabilir kritik doz eşiklerinin üzerindeki önerilerde
+    HITL onayını zorunlu kılmak için kullanılır.
+    """
+    enabled: bool = True
+
+    # Sensör anomalisi eşikleri
+    check_sensor_anomalies: bool = True
+    min_moisture_pct: float = 5.0
+    max_moisture_pct: float = 95.0
+    min_temp_c: float = 0.0
+    max_temp_c: float = 50.0
+    max_ec_ds_m: Optional[float] = 5.0
+    ec_crop_max_multiplier: Optional[float] = 1.5
+    min_ph: Optional[float] = 3.5
+    max_ph: Optional[float] = 9.5
+    trigger_on_suspect_data_quality: bool = True
+
+    # Yüksek doz / bölünmüş uygulama eşikleri
+    check_dose_thresholds: bool = True
+    trigger_on_irrigation_split: bool = True
+    trigger_on_fertilization_split: bool = True
+    max_auto_irrigation_gross_mm: Optional[float] = 30.0
+    max_auto_fertilization_kg_da: Optional[float] = 25.0
+    max_auto_fertilization_npk_kg_da: Optional[float] = 12.0
+
+    def __post_init__(self) -> None:
+        if not (0.0 <= self.min_moisture_pct < self.max_moisture_pct <= 100.0):
+            raise ValueError("0 <= min_moisture_pct < max_moisture_pct <= 100 olmalı")
+        if self.min_temp_c >= self.max_temp_c:
+            raise ValueError("min_temp_c < max_temp_c olmalı")
+        if self.max_ec_ds_m is not None and (not math.isfinite(self.max_ec_ds_m) or self.max_ec_ds_m <= 0):
+            raise ValueError("max_ec_ds_m > 0 olmalı")
+        if self.ec_crop_max_multiplier is not None and (
+            not math.isfinite(self.ec_crop_max_multiplier) or self.ec_crop_max_multiplier <= 0
+        ):
+            raise ValueError("ec_crop_max_multiplier > 0 olmalı")
+        if self.min_ph is not None and not (0.0 <= self.min_ph <= 14.0):
+            raise ValueError("min_ph [0, 14] aralığında olmalı")
+        if self.max_ph is not None and not (0.0 <= self.max_ph <= 14.0):
+            raise ValueError("max_ph [0, 14] aralığında olmalı")
+        if self.min_ph is not None and self.max_ph is not None and self.min_ph >= self.max_ph:
+            raise ValueError("min_ph < max_ph olmalı")
+        for name, val in (
+            ("max_auto_irrigation_gross_mm", self.max_auto_irrigation_gross_mm),
+            ("max_auto_fertilization_kg_da", self.max_auto_fertilization_kg_da),
+            ("max_auto_fertilization_npk_kg_da", self.max_auto_fertilization_npk_kg_da),
+        ):
+            if val is not None and (not math.isfinite(val) or val < 0):
+                raise ValueError(f"{name} >= 0 olmalı")
+
+
+class HITLTriggerReason(BaseModel):
+    """HITL onayını tetikleyen tekil eşik veya anomali kuralı."""
+    code: str
+    kind: HITLTriggerKind
+    message: str
+
+
+class HITLTriggerEvaluation(BaseModel):
+    """Bir eylem için HITL onayının gerekip gerekmediğinin değerlendirmesi."""
+    action_type: ActionType
+    require_approval: bool
+    reasons: List[HITLTriggerReason] = Field(default_factory=list)
+
+    @property
+    def has_sensor_anomaly(self) -> bool:
+        return any(r.kind == "sensor_anomaly" for r in self.reasons)
+
+    @property
+    def has_dose_trigger(self) -> bool:
+        return any(r.kind in ("split_application", "high_dose") for r in self.reasons)
+
+    @property
+    def trigger_codes(self) -> List[str]:
+        return [r.code for r in self.reasons]
+
+    def summary_text(self) -> str:
+        return "; ".join(r.message for r in self.reasons)
+
+
+def detect_sensor_anomalies(
+    sensor: SensorAssessment,
+    config: HITLTriggerConfig,
+    *,
+    crop_ec_max: Optional[float] = None,
+    sensor_temp_c: Optional[float] = None,
+    climate_temp_min_c: Optional[float] = None,
+    climate_temp_max_c: Optional[float] = None,
+) -> List[HITLTriggerReason]:
+    """Sensör okumalarındaki fiziksel olarak şüpheli / aşırı uç değerleri tespit eder."""
+    if not config.enabled or not config.check_sensor_anomalies:
+        return []
+
+    reasons: List[HITLTriggerReason] = []
+
+    if sensor.moisture_pct < config.min_moisture_pct:
+        reasons.append(
+            HITLTriggerReason(
+                code="SENSOR_MOISTURE_EXTREME_LOW",
+                kind="sensor_anomaly",
+                message=(
+                    f"Sensör anomalisi: toprak nemi fiziksel olarak şüpheli derecede düşük "
+                    f"(%{sensor.moisture_pct:.1f} < %{config.min_moisture_pct:g}); "
+                    "otomatik uygulama yerine HITL onayı gereklidir."
+                ),
+            )
+        )
+    elif sensor.moisture_pct > config.max_moisture_pct:
+        reasons.append(
+            HITLTriggerReason(
+                code="SENSOR_MOISTURE_EXTREME_HIGH",
+                kind="sensor_anomaly",
+                message=(
+                    f"Sensör anomalisi: toprak nemi fiziksel olarak şüpheli derecede yüksek "
+                    f"(%{sensor.moisture_pct:.1f} > %{config.max_moisture_pct:g}); "
+                    "otomatik uygulama yerine HITL onayı gereklidir."
+                ),
+            )
+        )
+
+    low_temp_flagged = False
+    high_temp_flagged = False
+    if sensor_temp_c is not None and math.isfinite(sensor_temp_c):
+        if sensor_temp_c < config.min_temp_c:
+            low_temp_flagged = True
+            reasons.append(
+                HITLTriggerReason(
+                    code="SENSOR_TEMP_EXTREME_LOW",
+                    kind="sensor_anomaly",
+                    message=(
+                        f"Sensör anomalisi: negatif/uç düşük sıcaklık "
+                        f"({sensor_temp_c:.1f} °C < {config.min_temp_c:g} °C); "
+                        "otomatik uygulama yerine HITL onayı gereklidir."
+                    ),
+                )
+            )
+        elif sensor_temp_c > config.max_temp_c:
+            high_temp_flagged = True
+            reasons.append(
+                HITLTriggerReason(
+                    code="SENSOR_TEMP_EXTREME_HIGH",
+                    kind="sensor_anomaly",
+                    message=(
+                        f"Sensör anomalisi: aşırı uç yüksek sıcaklık "
+                        f"({sensor_temp_c:.1f} °C > {config.max_temp_c:g} °C); "
+                        "otomatik uygulama yerine HITL onayı gereklidir."
+                    ),
+                )
+            )
+
+    if not low_temp_flagged and climate_temp_min_c is not None and climate_temp_min_c < config.min_temp_c:
+        reasons.append(
+            HITLTriggerReason(
+                code="CLIMATE_TEMP_EXTREME_LOW",
+                kind="sensor_anomaly",
+                message=(
+                    f"Sensör/ortam anomalisi: negatif/uç düşük hava sıcaklığı "
+                    f"({climate_temp_min_c:.1f} °C < {config.min_temp_c:g} °C); "
+                    "otomatik uygulama yerine HITL onayı gereklidir."
+                ),
+            )
+        )
+    if not high_temp_flagged and climate_temp_max_c is not None and climate_temp_max_c > config.max_temp_c:
+        reasons.append(
+            HITLTriggerReason(
+                code="CLIMATE_TEMP_EXTREME_HIGH",
+                kind="sensor_anomaly",
+                message=(
+                    f"Sensör/ortam anomalisi: aşırı uç yüksek hava sıcaklığı "
+                    f"({climate_temp_max_c:.1f} °C > {config.max_temp_c:g} °C); "
+                    "otomatik uygulama yerine HITL onayı gereklidir."
+                ),
+            )
+        )
+
+    ec_limits: List[float] = []
+    if config.max_ec_ds_m is not None:
+        ec_limits.append(config.max_ec_ds_m)
+    if config.ec_crop_max_multiplier is not None and crop_ec_max is not None and crop_ec_max > 0:
+        ec_limits.append(round(crop_ec_max * config.ec_crop_max_multiplier, 3))
+    if ec_limits:
+        ec_limit = min(ec_limits)
+        if sensor.ec_ds_m >= ec_limit:
+            reasons.append(
+                HITLTriggerReason(
+                    code="SENSOR_EC_EXTREME_HIGH",
+                    kind="sensor_anomaly",
+                    message=(
+                        f"Sensör anomalisi: aşırı yüksek toprak EC değeri "
+                        f"({sensor.ec_ds_m:.2f} dS/m >= {ec_limit:g} dS/m); "
+                        "otomatik uygulama yerine HITL onayı gereklidir."
+                    ),
+                )
+            )
+
+    if config.min_ph is not None and sensor.ph < config.min_ph:
+        reasons.append(
+            HITLTriggerReason(
+                code="SENSOR_PH_EXTREME_LOW",
+                kind="sensor_anomaly",
+                message=(
+                    f"Sensör anomalisi: aşırı düşük toprak pH değeri "
+                    f"({sensor.ph:.2f} < {config.min_ph:g}); "
+                    "otomatik uygulama yerine HITL onayı gereklidir."
+                ),
+            )
+        )
+    elif config.max_ph is not None and sensor.ph > config.max_ph:
+        reasons.append(
+            HITLTriggerReason(
+                code="SENSOR_PH_EXTREME_HIGH",
+                kind="sensor_anomaly",
+                message=(
+                    f"Sensör anomalisi: aşırı yüksek toprak pH değeri "
+                    f"({sensor.ph:.2f} > {config.max_ph:g}); "
+                    "otomatik uygulama yerine HITL onayı gereklidir."
+                ),
+            )
+        )
+
+    if config.trigger_on_suspect_data_quality and sensor.data_quality == "supheli":
+        detail = "; ".join(sensor.anomalies) if sensor.anomalies else "yetersiz veya tutarsız okuma"
+        reasons.append(
+            HITLTriggerReason(
+                code="SENSOR_DATA_QUALITY_SUSPECT",
+                kind="sensor_anomaly",
+                message=(
+                    f"Sensör anomalisi: veri kalitesi şüpheli ({detail}); "
+                    "otomatik uygulama yerine HITL onayı gereklidir."
+                ),
+            )
+        )
+
+    return reasons
+
+
+def evaluate_irrigation_triggers(
+    irrigation: calc.IrrigationPlan,
+    sensor_anomalies: Sequence[HITLTriggerReason],
+    config: HITLTriggerConfig,
+    *,
+    always_require: bool = False,
+) -> HITLTriggerEvaluation:
+    """Sulama önerisi için eşik ve sensör anomalisi tabanlı HITL değerlendirmesi."""
+    reasons: List[HITLTriggerReason] = list(sensor_anomalies) if (config.enabled and config.check_sensor_anomalies) else []
+
+    if config.enabled and config.check_dose_thresholds:
+        split = irrigation.split_application
+        if config.trigger_on_irrigation_split and split and split.get("capped", True):
+            total_req = split.get("total_required_gross_mm", irrigation.gross_mm)
+            max_single = split.get("max_single_gross_mm", irrigation.gross_mm)
+            days = split.get("recommended_split_days")
+            days_txt = f" ({days} güne bölünmüş)" if days else ""
+            reasons.append(
+                HITLTriggerReason(
+                    code="IRRIGATION_SPLIT_APPLICATION",
+                    kind="split_application",
+                    message=(
+                        f"Bölünmüş sulama eşiği: toplam ihtiyaç {total_req:g} mm brüt, tek seferlik "
+                        f"üst sınırı ({max_single:g} mm) aştı{days_txt}; HITL onayı zorunlu."
+                    ),
+                )
+            )
+        if (
+            config.max_auto_irrigation_gross_mm is not None
+            and irrigation.gross_mm > config.max_auto_irrigation_gross_mm + 1e-6
+        ):
+            reasons.append(
+                HITLTriggerReason(
+                    code="IRRIGATION_HIGH_DOSE",
+                    kind="high_dose",
+                    message=(
+                        f"Yüksek sulama dozu: önerilen {irrigation.gross_mm:g} mm brüt, "
+                        f"otomatik uygulama kritik eşiğini ({config.max_auto_irrigation_gross_mm:g} mm) "
+                        "aşıyor; HITL onayı zorunlu."
+                    ),
+                )
+            )
+
+    return HITLTriggerEvaluation(
+        action_type="sulama",
+        require_approval=bool(always_require or reasons),
+        reasons=reasons,
+    )
+
+
+def evaluate_fertilization_triggers(
+    fertilization: calc.FertilizerPlan,
+    sensor_anomalies: Sequence[HITLTriggerReason],
+    config: HITLTriggerConfig,
+    *,
+    always_require: bool = False,
+) -> HITLTriggerEvaluation:
+    """Gübreleme önerisi için eşik ve sensör anomalisi tabanlı HITL değerlendirmesi."""
+    reasons: List[HITLTriggerReason] = list(sensor_anomalies) if (config.enabled and config.check_sensor_anomalies) else []
+
+    if config.enabled and config.check_dose_thresholds:
+        split = fertilization.split_application
+        if config.trigger_on_fertilization_split and split and split.get("capped", True):
+            rec_splits = split.get("recommended_splits", fertilization.splits)
+            exceeded = split.get("exceeded_limits") or ()
+            exc_txt = f" ({', '.join(str(x) for x in exceeded)})" if exceeded else ""
+            reasons.append(
+                HITLTriggerReason(
+                    code="FERTILIZATION_SPLIT_APPLICATION",
+                    kind="split_application",
+                    message=(
+                        f"Bölünmüş gübreleme eşiği: tek seferlik üst sınır aşıldı{exc_txt} "
+                        f"({rec_splits} bölünmüş uygulama); HITL onayı zorunlu."
+                    ),
+                )
+            )
+
+        total_commercial = round(sum(fertilization.products_kg_da.values()), 2)
+        if (
+            config.max_auto_fertilization_kg_da is not None
+            and total_commercial > config.max_auto_fertilization_kg_da + 1e-6
+        ):
+            reasons.append(
+                HITLTriggerReason(
+                    code="FERTILIZATION_HIGH_DOSE",
+                    kind="high_dose",
+                    message=(
+                        f"Yüksek gübre dozu: toplam {total_commercial:g} kg/da ticari gübre, "
+                        f"otomatik uygulama kritik eşiğini ({config.max_auto_fertilization_kg_da:g} kg/da) "
+                        "aşıyor; HITL onayı zorunlu."
+                    ),
+                )
+            )
+
+        total_npk = round(sum(fertilization.nutrients_kg_da.values()), 2)
+        if (
+            config.max_auto_fertilization_npk_kg_da is not None
+            and total_npk > config.max_auto_fertilization_npk_kg_da + 1e-6
+        ):
+            reasons.append(
+                HITLTriggerReason(
+                    code="FERTILIZATION_HIGH_NPK_DOSE",
+                    kind="high_dose",
+                    message=(
+                        f"Yüksek saf besin dozu: toplam {total_npk:g} kg/da NPK, "
+                        f"otomatik uygulama kritik eşiğini ({config.max_auto_fertilization_npk_kg_da:g} kg/da) "
+                        "aşıyor; HITL onayı zorunlu."
+                    ),
+                )
+            )
+
+    return HITLTriggerEvaluation(
+        action_type="gubreleme",
+        require_approval=bool(always_require or reasons),
+        reasons=reasons,
+    )
 
 
 class UserDecision(BaseModel):
