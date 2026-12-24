@@ -1,4 +1,4 @@
-# Agent ve RAG Tabanlı Otonom Gübreleme ve Sulama Asistanı (BST207)
+﻿# Agent ve RAG Tabanlı Otonom Gübreleme ve Sulama Asistanı (BST207)
 
 **Domates** ve **Buğday** için geliştirilmiş, **FAO-56** tabanlı akıllı ajan destekli sulama/gübreleme karar destek sistemi ve **insan onaylı (HITL — Human-in-the-Loop)** güvenlik mimarisi.
 
@@ -149,4 +149,3 @@ Sol kenar çubuğunda ürün/evre, tarla alanı, sulama randımanı, **Şehir / 
 
 ---
 
-> Sunum ve jüri savunması için teknik soru-cevaplar ile 12 koşullu benchmark özetine [SAVUNMA_OZETI.md](SAVUNMA_OZETI.md) dosyasından ulaşabilirsiniz.
