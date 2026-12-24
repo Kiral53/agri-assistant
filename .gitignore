@@ -5,3 +5,5 @@ data/vector_db/
 data/logs.db
 reports/
 .venv/
+
+SAVUNMA_OZETI.md
