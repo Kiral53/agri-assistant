@@ -19,11 +19,14 @@ if str(ROOT) not in sys.path:
 
 import streamlit as st
 
+from agents.climate_agent import HEAVY_RAIN_MM, VERY_HEAVY_RAIN_MM
 from app.controller import WEATHER_SCENARIOS, DashboardController
 from data.crops import CROPS, get_crop
+from tools.calculator import MAX_SINGLE_IRRIGATION_GROSS_MM
 from tools.weather import TURKEY_CITY_COORDS, load_project_env
 from workflow.benchmark import SCENARIO_PRESETS, FixedScheduleConfig
 from workflow.cooldown import CooldownConfig
+from workflow.hitl import HITLTriggerConfig
 from workflow.pipeline import AUTO
 from workflow.report import (
     STEP_TITLES,
@@ -240,6 +243,118 @@ def _rows_to_csv(rows: List[Dict[str, Any]]) -> str:
     return buf.getvalue()
 
 
+# "Sık Görülen Sorunlar" sekmesi içeriği. Her kart yalnızca doğrulanmış resmî bir belgeden
+# (TAGEM / Tarım ve Orman Bakanlığı veya Tarım Kredi Kooperatifleri; belge adı + yılı) alınarak
+# doldurulmalıdır. Kart alanları: "sorun", "belirti", "aksiyon", "kaynak".
+_SRC_DOMATES = (
+    "T.C. Tarım ve Orman Bakanlığı / TAGEM, Açık Alan Domates Entegre Mücadele Teknik Talimatı, 2022"
+)
+_SRC_BUGDAY = "T.C. Tarım ve Orman Bakanlığı / TAGEM, Buğday Entegre Mücadele Teknik Talimatı, 2022"
+
+_FIELD_ISSUES: Dict[str, List[Dict[str, str]]] = {
+    "Domates": [
+        {
+            "sorun": "Çiçek Burnu Çürüklüğü (Fizyolojik)",
+            "belirti": "Meyvenin çiçek burnunda beyaz/kahverengi benekler büyüyüp gri-kahverengi, "
+            "derimsi çürümeye döner.",
+            "aksiyon": "Sulama düzensizliklerini giderin ve yeterli sıklıkta su verin; aşırı azottan kaçının, "
+            "toprak pH/tuzluluğunu kontrol edin ve gerekirse küçük meyve döneminde kalsiyumlu gübre/çözelti "
+            "uygulayın.",
+            "kaynak": _SRC_DOMATES,
+        },
+        {
+            "sorun": "Meyve Çatlaması (Fizyolojik)",
+            "belirti": "Sap etrafında dairesel veya dik çatlaklar oluşur; çatlaklara giren mikroorganizmalar "
+            "çürümeye yol açar.",
+            "aksiyon": "Özellikle kurak dönem sonrası ani ve aşırı sulamadan kaçının; sulamada dalgalanma "
+            "yaratmayın ve aşırı azotlu gübrelemeyin.",
+            "kaynak": _SRC_DOMATES,
+        },
+        {
+            "sorun": "Yaprak Kıvrılması (Fizyolojik)",
+            "belirti": "Özellikle yaşlı yapraklar içe veya dışa doğru kıvrılır; uç kısımlar birbirine girebilir.",
+            "aksiyon": "Düzenli ve yeterli sulama yapın, toprak drenajını iyileştirin ve aşırı budamadan kaçının.",
+            "kaynak": _SRC_DOMATES,
+        },
+        {
+            "sorun": "Domates Mildiyösü (Phytophthora infestans)",
+            "belirti": "Yapraklarda soluk yeşil-sarı lekeler kahverengi/siyaha döner; nemli havalarda lekelerin "
+            "alt yüzeyinde beyaz/kül renkli örtü oluşur.",
+            "aksiyon": "Sık dikimden kaçının, hastalıklı bitki ve meyveleri tarladan uzaklaştırıp imha edin; "
+            "16 °C ve %80+ nem koşullarında kimyasal mücadele eşiğini izleyin.",
+            "kaynak": _SRC_DOMATES,
+        },
+        {
+            "sorun": "Domates Erken Yaprak Yanıklığı (Alternaria solani)",
+            "belirti": "Yaprak, gövde ve saplarda iç içe halkalı koyu gri/kahverengi lekeler; meyve sapı "
+            "kısmında çökük koyu lekeler görülür.",
+            "aksiyon": "Aşırı sulamadan kaçının, sertifikalı tohum/sağlıklı fide kullanın ve hastalıklı bitki "
+            "artıklarını uzaklaştırın.",
+            "kaynak": _SRC_DOMATES,
+        },
+        {
+            "sorun": "Domates Güvesi (Tuta absoluta)",
+            "belirti": "Larvalar yapraklarda şeffaf geniş galeriler (içinde siyah pislikle) ve meyvede "
+            "yüzeysel galeriler açar.",
+            "aksiyon": "Bulaşık fidelerle üretime başlamayın; aşırı azotlu gübreleme ve aşırı sulamadan "
+            "kaçının, feromon-su tuzağı ve hasat sonrası derin sürüm uygulayın.",
+            "kaynak": _SRC_DOMATES,
+        },
+    ],
+    "Buğday": [
+        {
+            "sorun": "Kök ve Kökboğazı Çürüklüğü",
+            "belirti": "Kök ve kökboğazında sararma/kahverengileşme, sapta lekeler ve çiçeklenmede beyaz "
+            "başaklar oluşur.",
+            "aksiyon": "Sık ekim ve aşırı sulamadan kaçının; dengeli gübreleme yapın, anızları gömün ve "
+            "konukçu olmayan bitkilerle 2-3 yıllık ekim nöbeti uygulayın.",
+            "kaynak": _SRC_BUGDAY,
+        },
+        {
+            "sorun": "Pas Hastalıkları (Sarı, Kahverengi, Kara Pas)",
+            "belirti": "Yapraklarda çizgi veya düzensiz dağılmış limon sarısı/portakal/kahverengi püstüller; "
+            "kara pasta sapta koyu turuncu-siyah püstüller görülür.",
+            "aksiyon": "Sık ekimden kaçının, toprak analizine göre gübreleme yapın ve dayanıklı çeşitler "
+            "kullanın; epidemi koşullarında bayrak yaprağı korumak için takip yapın.",
+            "kaynak": _SRC_BUGDAY,
+        },
+        {
+            "sorun": "Septoria Yaprak Lekesi (Septoria tritici)",
+            "belirti": "Önce alt yapraklarda kırmızımsı-kahverengi, zamanla kül rengi lekeler ve üzerlerinde "
+            "siyah noktalar (piknitler) görülür.",
+            "aksiyon": "Gereğinden fazla azotlu gübreden ve sık ekimden kaçının; derin sürüm ve ekim nöbeti "
+            "uygulayın, bayrak yaprağı korumayı esas alın.",
+            "kaynak": _SRC_BUGDAY,
+        },
+        {
+            "sorun": "Süne (Eurygaster spp.)",
+            "belirti": "Kardeşlenmede sap sararıp kurur (kurtboğazı), başaklanmada beyaz boş başak (akbaşak) "
+            "ve süt/sarı olumda emgili, buruşuk taneler oluşur.",
+            "aksiyon": "Anızı kesinlikle yakmayın, erken gelişen çeşitleri zamanında ekin ve doğal düşmanları "
+            "(Trissolcus spp.) koruyun; kimyasal mücadeleye yumurta parazitlenmesi ve nimf yoğunluğuna göre "
+            "karar verin.",
+            "kaynak": _SRC_BUGDAY,
+        },
+        {
+            "sorun": "Kuraklık ve Sam Yeli Zararı (Fizyolojik)",
+            "belirti": "Yapraklarda solgunluk ve kuruma; süt/sarı olumda cılız-buruşuk taneler ve bazen başak "
+            "ucunun beyazlaşıp tane bağlamaması.",
+            "aksiyon": "Su dengesini düzenli izleyin; kök yapısı gelişmiş ve kuraklığa dayanıklı çeşitleri "
+            "tercih edin.",
+            "kaynak": _SRC_BUGDAY,
+        },
+        {
+            "sorun": "Aşırı Yağış ve Besin Noksanlıkları (Fizyolojik)",
+            "belirti": "Su basmasıyla havasız kalan köklerde çürüme ve yatma; azot noksanlığında yaşlı "
+            "yapraklardan başlayan sararma, potasyumda uç sararması ve cüceleşme.",
+            "aksiyon": "Drenajı iyileştirin ve dengeli gübreleme yapın; özellikle azotlu gübreleri analiz "
+            "sonuçlarına göre uygulayın.",
+            "kaynak": _SRC_BUGDAY,
+        },
+    ],
+}
+
+
 def _render_how_to_use_tab() -> None:
     st.subheader("❓ Nasıl Kullanılır? — Kullanım Kılavuzu")
     st.markdown(
@@ -247,6 +362,118 @@ def _render_how_to_use_tab() -> None:
         "ayarların anlamını, güvenlik sınırlarını ve karşılaştırma metriklerini kısaca özetler."
     )
 
+    tab_quick, tab_issues, tab_limits = st.tabs(
+        ["Hızlı Başlangıç", "Sık Görülen Sorunlar", "Sayısal Eşikler & Güvenlik"]
+    )
+
+    with tab_quick:
+        st.markdown(
+            "1. **Veri girişi:** Sol panelden ürün, gelişim evresi, tarla alanı, sulama sistemi ve şehri seçin.\n"
+            "2. **Canlı hava durumu:** Hava durumu modunu *Canlı Veri* yapın (anahtar yoksa sistem "
+            "*Simüle (Mock)* veriye düşer ve sebebini gösterir), ardından **🚀 Analizi ve İş Akışını "
+            "Çalıştır** butonuna basın.\n"
+            "3. **Doz / öneri okuma:** Günlük Analiz sekmesindeki *Bugünün Eylem Planı*, *FAO-56 "
+            "Deterministik Doz Hesabı* ve *Uyarılar ve Guardrail* alanlarını inceleyin.\n"
+            "4. **Yüksek dozda HITL onayı:** Eşik aşan veya bölünmüş öneriler **✅ HITL Onay & "
+            "Cooldown** sekmesinde bekler; *Onayla / Doz Düzenle / Reddet* seçip gerekçeyle kaydedin."
+        )
+        st.divider()
+        st.markdown("#### Ayrıntılı Kılavuz")
+        _render_detailed_guide()
+
+    with tab_issues:
+        issue_crop = st.radio("Ürün seçin", ["Domates", "Buğday"], horizontal=True)
+        issues = _FIELD_ISSUES.get(issue_crop, [])
+        if not issues:
+            st.info(
+                f"**{issue_crop}** için doğrulanmış resmî kaynak (TAGEM / Tarım ve Orman Bakanlığı / "
+                "Tarım Kredi Kooperatifleri) içeriği henüz eklenmedi. Uydurma bilgi gösterilmemesi "
+                "için bu alan, kaynak metni doğrulanana kadar boş bırakılmıştır."
+            )
+        else:
+            card_cols = st.columns(2)
+            for idx, issue in enumerate(issues):
+                with card_cols[idx % 2].container(border=True):
+                    st.markdown(
+                        f"**{issue['sorun']}**\n\n"
+                        f"- **Belirti:** {issue['belirti']}\n"
+                        f"- **Hızlı aksiyon:** {issue['aksiyon']}"
+                    )
+                    st.caption(f"Kaynak: {issue['kaynak']}")
+
+    with tab_limits:
+        hitl_cfg = HITLTriggerConfig()
+        tom, wht = get_crop("domates"), get_crop("bugday")
+        # Gübre EC azaltımı: tools/calculator.py -> EC ≥ 0.8 × ec_max ise doz %50, EC ≥ ec_max ise durdurulur.
+        limit_rows = [
+            {
+                "Kural": "Tek seferlik brüt sulama üst sınırı",
+                "Domates": f"{MAX_SINGLE_IRRIGATION_GROSS_MM['domates']:g} mm",
+                "Buğday": f"{MAX_SINGLE_IRRIGATION_GROSS_MM['bugday']:g} mm",
+                "Uygulama": "Fazlası güne bölünür (hafif bünyeli toprakta ×0.85, kumluda ×0.70).",
+            },
+            {
+                "Kural": "EC ile gübre %50 azaltımı",
+                "Domates": f"EC ≥ {0.8 * tom.ec_max:g} dS/m",
+                "Buğday": f"EC ≥ {0.8 * wht.ec_max:g} dS/m",
+                "Uygulama": "Ürün EC sınırının %80'ine ulaşılınca saf besin dozu yarıya iner.",
+            },
+            {
+                "Kural": "EC ile gübreleme durdurma",
+                "Domates": f"EC ≥ {tom.ec_max:g} dS/m",
+                "Buğday": f"EC ≥ {wht.ec_max:g} dS/m",
+                "Uygulama": "Gübreleme durdurulur.",
+            },
+            {
+                "Kural": "Yağışta gübre erteleme",
+                "Domates": f"≥ {HEAVY_RAIN_MM:g} mm / 24 saat",
+                "Buğday": f"≥ {HEAVY_RAIN_MM:g} mm / 24 saat",
+                "Uygulama": f"Yıkanmayı önlemek için ertelenir (≥ {VERY_HEAVY_RAIN_MM:g} mm: yüksek risk).",
+            },
+            {
+                "Kural": "HITL — yüksek sulama dozu",
+                "Domates": f"> {hitl_cfg.max_auto_irrigation_gross_mm:g} mm brüt",
+                "Buğday": f"> {hitl_cfg.max_auto_irrigation_gross_mm:g} mm brüt",
+                "Uygulama": "Otomatik uygulanmaz, onay bekler.",
+            },
+            {
+                "Kural": "HITL — yüksek gübre dozu",
+                "Domates": (
+                    f"> {hitl_cfg.max_auto_fertilization_kg_da:g} kg/da ticari / "
+                    f"> {hitl_cfg.max_auto_fertilization_npk_kg_da:g} kg/da saf NPK"
+                ),
+                "Buğday": (
+                    f"> {hitl_cfg.max_auto_fertilization_kg_da:g} kg/da ticari / "
+                    f"> {hitl_cfg.max_auto_fertilization_npk_kg_da:g} kg/da saf NPK"
+                ),
+                "Uygulama": "Otomatik uygulanmaz, onay bekler.",
+            },
+            {
+                "Kural": "HITL — bölünmüş uygulama",
+                "Domates": "Tek seferlik sınır aşılırsa",
+                "Buğday": "Tek seferlik sınır aşılırsa",
+                "Uygulama": "Sulama/gübre bölündüğünde onay zorunlu.",
+            },
+            {
+                "Kural": "HITL — sensör anomalisi",
+                "Domates": f"EC ≥ {min(hitl_cfg.max_ec_ds_m, tom.ec_max * hitl_cfg.ec_crop_max_multiplier):g} dS/m",
+                "Buğday": f"EC ≥ {min(hitl_cfg.max_ec_ds_m, wht.ec_max * hitl_cfg.ec_crop_max_multiplier):g} dS/m",
+                "Uygulama": (
+                    f"Ayrıca nem <%{hitl_cfg.min_moisture_pct:g} / >%{hitl_cfg.max_moisture_pct:g}, "
+                    f"sıcaklık <{hitl_cfg.min_temp_c:g} / >{hitl_cfg.max_temp_c:g} °C, "
+                    f"pH <{hitl_cfg.min_ph:g} / >{hitl_cfg.max_ph:g}."
+                ),
+            },
+        ]
+        st.dataframe(limit_rows, use_container_width=True, hide_index=True)
+        st.caption(
+            "Değerler doğrudan proje sabitlerinden okunur (`tools/calculator.py`, `data/crops.py`, "
+            "`agents/climate_agent.py`, `workflow/hitl.py`). Kenar çubuğundaki *Kullanıcı Onayı (HITL) "
+            "Zorunlu* seçeneği açıkken tüm öneriler onaya düşer."
+        )
+
+
+def _render_detailed_guide() -> None:
     st.markdown("### 1. Uygulamanın Amacı")
     st.info(
         "Sistem; **İklim Ajanı**, **Toprak Sensörü Ajanı** ve **RAG Bilgi Tabanı Ajanı** ile "
@@ -1174,19 +1401,20 @@ def main() -> None:
                     y=["Akıllı Ajan Kümülatif Gübre (kg/da)", "Sabit Takvim Kümülatif Gübre (kg/da)"],
                 )
 
-            st.markdown("**Günlük Uygulanan Sulama Suyu ve Yağış (mm)**")
-            st.bar_chart(
-                series["daily_water"],
-                x="Gün",
-                y=["Akıllı Ajan (mm)", "Sabit Takvim (mm)", "Yağış (mm)"],
-            )
-
             st.markdown("#### Sayısal Kıyaslama Özeti")
             st.dataframe(bench.to_summary_rows(), use_container_width=True, hide_index=True)
 
-            st.markdown("#### Gün Gün Adım ve Karar Farkları")
-            daily_rows = bench.to_daily_rows()
-            st.dataframe(daily_rows, use_container_width=True, hide_index=True)
+            with st.expander("📅 Sulama / Gübreleme Takvimini Göster", expanded=False):
+                st.markdown("**Günlük Uygulanan Sulama Suyu ve Yağış (mm)**")
+                st.bar_chart(
+                    series["daily_water"],
+                    x="Gün",
+                    y=["Akıllı Ajan (mm)", "Sabit Takvim (mm)", "Yağış (mm)"],
+                )
+
+                st.markdown("#### Gün Gün Adım ve Karar Farkları")
+                daily_rows = bench.to_daily_rows()
+                st.dataframe(daily_rows, use_container_width=True, hide_index=True)
 
             dl1, dl2 = st.columns(2)
             dl1.download_button(

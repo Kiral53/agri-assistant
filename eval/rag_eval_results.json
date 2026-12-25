@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23 23:56:30",
+  "generated_at": "2026-12-25 19:43:10",
   "questions_file": "eval\\rag_eval_questions.json",
   "total_questions": 28,
   "use_crop_filter": true,
@@ -10,17 +10,19 @@
       "model_name": "hash1024",
       "available": true,
       "error": null,
-      "indexed_files": 8,
-      "indexed_chunks": 59,
+      "indexed_files": 10,
+      "indexed_chunks": 71,
       "total_questions": 28,
-      "hit_at_1_count": 27,
-      "hit_at_1": 0.9643,
+      "hit_at_1_count": 25,
+      "hit_at_1": 0.8929,
       "hit_at_3_count": 27,
       "hit_at_3": 0.9643,
-      "failed_at_1_count": 1,
+      "failed_at_1_count": 3,
       "failed_at_3_count": 1,
       "failed_at_1_ids": [
-        "Q05"
+        "Q02",
+        "Q05",
+        "Q16"
       ],
       "failed_at_3_ids": [
         "Q05"
@@ -56,21 +58,21 @@
             },
             {
               "rank": 2,
-              "source": "ec_tuzluluk_ph_yonetimi.json",
-              "section": "Düşük Toprak pH (< 6.0) Etkileri ve Yönetimi",
-              "crop": "genel",
-              "score": 0.2051,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Güvesi (Tuta absoluta)",
+              "crop": "domates",
+              "score": 0.2297,
               "matched": false,
-              "preview": "Toprak pH değeri 6.0'nın altına düştüğünde asidik ortam oluşur; fosfor demir ve alüminyum bileşikleriyle bağlanarak bitki tarafından alınama"
+              "preview": "Domates Güvesi (Tuta absoluta) - **Belirti:** Larvalar yapraklarda şeffaf geniş galeriler (içinde siyah pislikle) ve meyvede yüzeysel galeri"
             },
             {
               "rank": 3,
-              "source": "domates_rehber.md",
-              "section": "Hasat dönemi",
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Erken Yaprak Yanıklığı (Alternaria solani)",
               "crop": "domates",
-              "score": 0.2045,
-              "matched": true,
-              "preview": "Hasat dönemi Sulama kademeli azaltılır, toprak nemi %24-32 aralığında `[doğrulanmalı]` tutulur. Azotlu gübre kesilir. Hasattan hemen önce yo"
+              "score": 0.2143,
+              "matched": false,
+              "preview": "Domates Erken Yaprak Yanıklığı (Alternaria solani) - **Belirti:** Yaprak, gövde ve saplarda iç içe halkalı koyu gri/kahverengi lekeler; meyv"
             }
           ]
         },
@@ -79,9 +81,9 @@
           "question": "Domates meyvelerinin dibinde siyah çürük lekeler oluşuyor, sebebi nedir ve nasıl önlenir?",
           "crop": "domates",
           "category": "gunluk_dil",
-          "hit_at_1": true,
+          "hit_at_1": false,
           "hit_at_3": true,
-          "first_hit_rank": 1,
+          "first_hit_rank": 2,
           "expected_matches": [
             {
               "source": "domates_iklim_stresi_sorun_giderme.json",
@@ -99,6 +101,15 @@
           "retrieved": [
             {
               "rank": 1,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Mildiyösü (Phytophthora infestans)",
+              "crop": "domates",
+              "score": 0.2539,
+              "matched": false,
+              "preview": "Domates Mildiyösü (Phytophthora infestans) - **Belirti:** Yapraklarda soluk yeşil-sarı lekeler kahverengi/siyaha döner; nemli havalarda leke"
+            },
+            {
+              "rank": 2,
               "source": "domates_iklim_stresi_sorun_giderme.json",
               "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
               "crop": "domates",
@@ -107,22 +118,13 @@
               "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
             },
             {
-              "rank": 2,
-              "source": "domates_iklim_stresi_sorun_giderme.json",
-              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
-              "crop": "domates",
-              "score": 0.1975,
-              "matched": false,
-              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
-            },
-            {
               "rank": 3,
-              "source": "fertigasyon_ve_besin_yonetimi.md",
-              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
-              "crop": "genel",
-              "score": 0.1871,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Güvesi (Tuta absoluta)",
+              "crop": "domates",
+              "score": 0.2098,
               "matched": false,
-              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
+              "preview": "Domates Güvesi (Tuta absoluta) - **Belirti:** Larvalar yapraklarda şeffaf geniş galeriler (içinde siyah pislikle) ve meyvede yüzeysel galeri"
             }
           ]
         },
@@ -169,12 +171,12 @@
             },
             {
               "rank": 3,
-              "source": "fertigasyon_ve_besin_yonetimi.md",
-              "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
-              "crop": "genel",
-              "score": 0.2076,
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Aşırı Yağış ve Besin Noksanlıkları (Fizyolojik)",
+              "crop": "bugday",
+              "score": 0.2136,
               "matched": false,
-              "preview": "- **Çiçeklenme ve Meyve / Dane Dolumu**: Aşırı azot vejetatif büyümeyi teşvik edip çiçek tutumunu ve meyve kalitesini düşürebileceğinden pot"
+              "preview": "Aşırı Yağış ve Besin Noksanlıkları (Fizyolojik) - **Belirti:** Su basmasıyla havasız kalan köklerde çürüme ve yatma; azot noksanlığında yaşl"
             }
           ]
         },
@@ -204,21 +206,21 @@
             },
             {
               "rank": 2,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Mildiyösü (Phytophthora infestans)",
+              "crop": "domates",
+              "score": 0.2863,
+              "matched": false,
+              "preview": "Domates Mildiyösü (Phytophthora infestans) - **Belirti:** Yapraklarda soluk yeşil-sarı lekeler kahverengi/siyaha döner; nemli havalarda leke"
+            },
+            {
+              "rank": 3,
               "source": "fertigasyon_ve_besin_yonetimi.md",
               "section": "Damla Sulama ile Fertigasyon İlkeleri",
               "crop": "genel",
               "score": 0.2793,
               "matched": false,
               "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
-            },
-            {
-              "rank": 3,
-              "source": "fertigasyon_ve_besin_yonetimi.md",
-              "section": "Ticari Gübre Kaynakları ve Seçim Ölçütleri",
-              "crop": "genel",
-              "score": 0.2586,
-              "matched": false,
-              "preview": "- **Amonyum Sülfat (21-0-0)**: %21 azot ve yüksek kükürt içerir. Fizyolojik olarak asidik karakterli olduğu için pH değeri yüksek (alkali, ö"
             }
           ]
         },
@@ -309,12 +311,12 @@
             },
             {
               "rank": 3,
-              "source": "fao56_sulama_rehberi.md",
-              "section": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri",
-              "crop": "genel",
-              "score": 0.2258,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Güvesi (Tuta absoluta)",
+              "crop": "domates",
+              "score": 0.2481,
               "matched": false,
-              "preview": "Bitki Su Tüketimi (ETc) ve Gelişim Evreleri Gerçek bitki su tüketimi `ETc = Kc × ET0` formülüyle hesaplanır. Bitki katsayısı (Kc) ürünün fen"
+              "preview": "Domates Güvesi (Tuta absoluta) - **Belirti:** Larvalar yapraklarda şeffaf geniş galeriler (içinde siyah pislikle) ve meyvede yüzeysel galeri"
             }
           ]
         },
@@ -397,12 +399,12 @@
             },
             {
               "rank": 3,
-              "source": "domates_rehber.md",
-              "section": "Fide dikimi (Ekim evresi)",
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Mildiyösü (Phytophthora infestans)",
               "crop": "domates",
-              "score": 0.2256,
+              "score": 0.2329,
               "matched": false,
-              "preview": "Fide dikimi (Ekim evresi) Fide dikiminden sonra ilk 2 hafta kök bölgesi nemli tutulur. Hafif ve sık sulama yapılır; toprak nemi %28-38 aralı"
+              "preview": "Domates Mildiyösü (Phytophthora infestans) - **Belirti:** Yapraklarda soluk yeşil-sarı lekeler kahverengi/siyaha döner; nemli havalarda leke"
             }
           ]
         },
@@ -476,21 +478,21 @@
             },
             {
               "rank": 2,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Güvesi (Tuta absoluta)",
+              "crop": "domates",
+              "score": 0.2981,
+              "matched": false,
+              "preview": "Domates Güvesi (Tuta absoluta) - **Belirti:** Larvalar yapraklarda şeffaf geniş galeriler (içinde siyah pislikle) ve meyvede yüzeysel galeri"
+            },
+            {
+              "rank": 3,
               "source": "domates_iklim_stresi_sorun_giderme.json",
               "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi",
               "crop": "domates",
               "score": 0.2811,
               "matched": false,
               "preview": "Domateste gündüz sıcaklığının 35 °C üzerine çıkması polen canlılığını ve dişicik tepesi alıcılığını hızla bozar; döllenme gerçekleşemediği i"
-            },
-            {
-              "rank": 3,
-              "source": "domates_rehber.md",
-              "section": "Vejetatif gelişim",
-              "crop": "domates",
-              "score": 0.2774,
-              "matched": false,
-              "preview": "Vejetatif gelişim Bu dönemde azot ihtiyacı yüksektir. Damla sulama ile fertigasyon (gübreli sulama) tercih edilir. Toprak nemi %26-36 aralığ"
             }
           ]
         },
@@ -735,9 +737,9 @@
           "question": "Buğday başak çıkarırken 32 derece sıcak rüzgar esti, taneler cılız kalmasın diye toprak nemi kaça düşmeden sulamalıyım?",
           "crop": "bugday",
           "category": "gunluk_dil",
-          "hit_at_1": true,
+          "hit_at_1": false,
           "hit_at_3": true,
-          "first_hit_rank": 1,
+          "first_hit_rank": 3,
           "expected_matches": [
             {
               "source": "bugday_iklim_stresi_sorun_giderme.txt",
@@ -755,30 +757,30 @@
           "retrieved": [
             {
               "rank": 1,
-              "source": "bugday_iklim_stresi_sorun_giderme.txt",
-              "section": "Metin",
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Kuraklık ve Sam Yeli Zararı (Fizyolojik)",
               "crop": "bugday",
-              "score": 0.2562,
-              "matched": true,
-              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+              "score": 0.2628,
+              "matched": false,
+              "preview": "Kuraklık ve Sam Yeli Zararı (Fizyolojik) - **Belirti:** Yapraklarda solgunluk ve kuruma; süt/sarı olumda cılız-buruşuk taneler ve bazen başa"
             },
             {
               "rank": 2,
-              "source": "genel_agronomi_ilkeleri.txt",
-              "section": "Metin",
-              "crop": "genel",
-              "score": 0.2546,
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Pas Hastalıkları (Sarı, Kahverengi, Kara Pas)",
+              "crop": "bugday",
+              "score": 0.2573,
               "matched": false,
-              "preview": "Metin Tarla sensörlerinden güvenilir kararlar alabilmek için toprak nemi (%), EC (dS/m), pH, NPK (mg/kg) ve toprak sıcaklığı probları bitkin"
+              "preview": "Pas Hastalıkları (Sarı, Kahverengi, Kara Pas) - **Belirti:** Yapraklarda çizgi veya düzensiz dağılmış limon sarısı/portakal/kahverengi püstü"
             },
             {
               "rank": 3,
               "source": "bugday_iklim_stresi_sorun_giderme.txt",
               "section": "Metin",
               "crop": "bugday",
-              "score": 0.2466,
-              "matched": false,
-              "preview": "Kışlık buğday kardeşlenme evresinde düşük sıcaklıklara görece dayanıklıdır ve hafif donları tolere edebilir. Ancak sapa kalkma ve özellikle "
+              "score": 0.2562,
+              "matched": true,
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
             }
           ]
         },
@@ -812,21 +814,21 @@
             },
             {
               "rank": 2,
-              "source": "bugday_iklim_stresi_sorun_giderme.txt",
-              "section": "Metin",
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Süne (Eurygaster spp.)",
               "crop": "bugday",
-              "score": 0.2037,
+              "score": 0.2445,
               "matched": false,
-              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+              "preview": "Süne (Eurygaster spp.) - **Belirti:** Kardeşlenmede sap sararıp kurur (kurtboğazı), başaklanmada beyaz boş başak (akbaşak) ve süt/sarı olumd"
             },
             {
               "rank": 3,
               "source": "bugday_iklim_stresi_sorun_giderme.txt",
               "section": "Metin",
               "crop": "bugday",
-              "score": 0.1916,
+              "score": 0.2037,
               "matched": false,
-              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
             }
           ]
         },
@@ -952,21 +954,21 @@
             },
             {
               "rank": 2,
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Pas Hastalıkları (Sarı, Kahverengi, Kara Pas)",
+              "crop": "bugday",
+              "score": 0.3285,
+              "matched": false,
+              "preview": "Pas Hastalıkları (Sarı, Kahverengi, Kara Pas) - **Belirti:** Yapraklarda çizgi veya düzensiz dağılmış limon sarısı/portakal/kahverengi püstü"
+            },
+            {
+              "rank": 3,
               "source": "ec_tuzluluk_ph_yonetimi.json",
               "section": "Yüksek Toprak pH (> 6.8 / > 7.5) ve Mikro Element Eksikliği",
               "crop": "genel",
               "score": 0.2532,
               "matched": false,
               "preview": "Kireçli ve alkali topraklarda (domateste pH > 6.8, buğdayda pH > 7.5) fosfor kalsiyumla birleşerek çözünmez bileşikler oluşturur. Bunun yanı"
-            },
-            {
-              "rank": 3,
-              "source": "bugday_iklim_stresi_sorun_giderme.txt",
-              "section": "Metin",
-              "crop": "bugday",
-              "score": 0.2442,
-              "matched": false,
-              "preview": "Şiddetli yağış ve kuvvetli rüzgarların bir arada görüldüğü fırtınalı dönemlerde özellikle aşırı azot uygulanmış buğday parsellerinde yatma ("
             }
           ]
         },
@@ -1362,15 +1364,15 @@
       "model_name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
       "available": true,
       "error": null,
-      "indexed_files": 8,
-      "indexed_chunks": 59,
+      "indexed_files": 10,
+      "indexed_chunks": 71,
       "total_questions": 28,
       "hit_at_1_count": 21,
       "hit_at_1": 0.75,
-      "hit_at_3_count": 26,
-      "hit_at_3": 0.9286,
+      "hit_at_3_count": 25,
+      "hit_at_3": 0.8929,
       "failed_at_1_count": 7,
-      "failed_at_3_count": 2,
+      "failed_at_3_count": 3,
       "failed_at_1_ids": [
         "Q01",
         "Q04",
@@ -1381,6 +1383,7 @@
         "Q28"
       ],
       "failed_at_3_ids": [
+        "Q04",
         "Q05",
         "Q19"
       ],
@@ -1424,12 +1427,12 @@
             },
             {
               "rank": 3,
-              "source": "fao56_sulama_rehberi.md",
-              "section": "Kök Bölgesi Su Dengesi: TAW, RAW ve Ks",
-              "crop": "genel",
-              "score": 0.5809,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Yaprak Kıvrılması (Fizyolojik)",
+              "crop": "domates",
+              "score": 0.5952,
               "matched": false,
-              "preview": ". Kök bölgesi su tükenmesi (Dr) RAW sınırını aştığında su stresi katsayısı Ks < 1 olur ve bitki stoma kapatarak büyümeyi yavaşlatır. (Kaynak"
+              "preview": "Yaprak Kıvrılması (Fizyolojik) - **Belirti:** Özellikle yaşlı yapraklar içe veya dışa doğru kıvrılır; uç kısımlar birbirine girebilir. - **K"
             }
           ]
         },
@@ -1467,21 +1470,21 @@
             },
             {
               "rank": 2,
-              "source": "domates_iklim_stresi_sorun_giderme.json",
-              "section": "Domateste Meyve Çatlaması ve Hasat Öncesi Sulama Yönetimi",
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Erken Yaprak Yanıklığı (Alternaria solani)",
               "crop": "domates",
-              "score": 0.5149,
+              "score": 0.6553,
               "matched": false,
-              "preview": "Domateste uzun süreli su stresinin ardından aniden yoğun sulama yapılması veya sağanak yağış meyve etinin kabuktan daha hızlı genişlemesine "
+              "preview": "Domates Erken Yaprak Yanıklığı (Alternaria solani) - **Belirti:** Yaprak, gövde ve saplarda iç içe halkalı koyu gri/kahverengi lekeler; meyv"
             },
             {
               "rank": 3,
-              "source": "domates_iklim_stresi_sorun_giderme.json",
-              "section": "Domates Düşük Gece Sıcaklığı (< 10 °C) ve Polen Canlılığı Kaybı",
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Mildiyösü (Phytophthora infestans)",
               "crop": "domates",
-              "score": 0.4972,
+              "score": 0.6187,
               "matched": false,
-              "preview": "Domates çiçeklenme döneminde gece sıcaklığının 10 °C'nin altına düşmesi polen tüpü gelişimini yavaşlatır ve şekilsiz (kedi yüzü) veya çekird"
+              "preview": "Domates Mildiyösü (Phytophthora infestans) - **Belirti:** Yapraklarda soluk yeşil-sarı lekeler kahverengi/siyaha döner; nemli havalarda leke"
             }
           ]
         },
@@ -1543,8 +1546,8 @@
           "crop": "domates",
           "category": "gunluk_dil",
           "hit_at_1": false,
-          "hit_at_3": true,
-          "first_hit_rank": 3,
+          "hit_at_3": false,
+          "first_hit_rank": null,
           "expected_matches": [
             {
               "source": "domates_rehber.md",
@@ -1554,30 +1557,30 @@
           "retrieved": [
             {
               "rank": 1,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Erken Yaprak Yanıklığı (Alternaria solani)",
+              "crop": "domates",
+              "score": 0.6246,
+              "matched": false,
+              "preview": "Domates Erken Yaprak Yanıklığı (Alternaria solani) - **Belirti:** Yaprak, gövde ve saplarda iç içe halkalı koyu gri/kahverengi lekeler; meyv"
+            },
+            {
+              "rank": 2,
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Güvesi (Tuta absoluta)",
+              "crop": "domates",
+              "score": 0.5716,
+              "matched": false,
+              "preview": "Domates Güvesi (Tuta absoluta) - **Belirti:** Larvalar yapraklarda şeffaf geniş galeriler (içinde siyah pislikle) ve meyvede yüzeysel galeri"
+            },
+            {
+              "rank": 3,
               "source": "domates_iklim_stresi_sorun_giderme.json",
               "section": "Domateste Çiçek Ucu Çürüklüğü (Kalsiyum ve Nem Dengesizliği)",
               "crop": "domates",
               "score": 0.5696,
               "matched": false,
               "preview": "Domateste meyvenin alt ucunda koyu kahverengi-siyah çöküntü şeklinde görülen çiçek ucu çürüklüğü, kalsiyumun (Ca) meyveye yeterince taşınama"
-            },
-            {
-              "rank": 2,
-              "source": "domates_iklim_stresi_sorun_giderme.json",
-              "section": "Domates Don Riski ve Soğuk Zararı Önlemleri",
-              "crop": "domates",
-              "score": 0.5305,
-              "matched": false,
-              "preview": "Domates dona karşı son derece hassastır; hava sıcaklığının 2 °C ve altına düşme tahmini fide ve çiçeklenme evresinde ciddi doku hasarı riski"
-            },
-            {
-              "rank": 3,
-              "source": "domates_rehber.md",
-              "section": "Sorun giderme",
-              "crop": "domates",
-              "score": 0.5006,
-              "matched": true,
-              "preview": "Sorun giderme - Alt yapraklarda sararma: azot eksikliği olabilir. - Yaprak kenarlarında kızarma/kuruma: potasyum eksikliği. - Mor yaprak dam"
             }
           ]
         },
@@ -1611,21 +1614,21 @@
             },
             {
               "rank": 2,
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Kök ve Kökboğazı Çürüklüğü",
+              "crop": "bugday",
+              "score": 0.6226,
+              "matched": false,
+              "preview": "Kök ve Kökboğazı Çürüklüğü - **Belirti:** Kök ve kökboğazında sararma/kahverengileşme, sapta lekeler ve çiçeklenmede beyaz başaklar oluşur. "
+            },
+            {
+              "rank": 3,
               "source": "fertigasyon_ve_besin_yonetimi.md",
               "section": "Su ve Besin Etkileşimi",
               "crop": "genel",
               "score": 0.6159,
               "matched": false,
               "preview": "Su ve Besin Etkileşimi Bitkiler besin elementlerini yalnızca toprak çözeltisi içinde çözünmüş halde iken kökleriyle alabilir. Kurak toprakta"
-            },
-            {
-              "rank": 3,
-              "source": "fertigasyon_ve_besin_yonetimi.md",
-              "section": "Damla Sulama ile Fertigasyon İlkeleri",
-              "crop": "genel",
-              "score": 0.61,
-              "matched": false,
-              "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
             }
           ]
         },
@@ -1756,12 +1759,12 @@
             },
             {
               "rank": 3,
-              "source": "domates_iklim_stresi_sorun_giderme.json",
-              "section": "Domates Yüksek Sıcaklık (> 35 °C) Çiçek Dökümü ve Tozlaşma Stresi",
+              "source": "tagem_2022_domates_sorunlar.md",
+              "section": "Domates Erken Yaprak Yanıklığı (Alternaria solani)",
               "crop": "domates",
-              "score": 0.5223,
+              "score": 0.5326,
               "matched": false,
-              "preview": "Domateste gündüz sıcaklığının 35 °C üzerine çıkması polen canlılığını ve dişicik tepesi alıcılığını hızla bozar; döllenme gerçekleşemediği i"
+              "preview": "Domates Erken Yaprak Yanıklığı (Alternaria solani) - **Belirti:** Yaprak, gövde ve saplarda iç içe halkalı koyu gri/kahverengi lekeler; meyv"
             }
           ]
         },
@@ -2000,7 +2003,7 @@
           "category": "teknik_uygulama",
           "hit_at_1": false,
           "hit_at_3": true,
-          "first_hit_rank": 2,
+          "first_hit_rank": 3,
           "expected_matches": [
             {
               "source": "bugday_rehber.md",
@@ -2010,6 +2013,15 @@
           "retrieved": [
             {
               "rank": 1,
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Kök ve Kökboğazı Çürüklüğü",
+              "crop": "bugday",
+              "score": 0.5961,
+              "matched": false,
+              "preview": "Kök ve Kökboğazı Çürüklüğü - **Belirti:** Kök ve kökboğazında sararma/kahverengileşme, sapta lekeler ve çiçeklenmede beyaz başaklar oluşur. "
+            },
+            {
+              "rank": 2,
               "source": "bugday_iklim_stresi_sorun_giderme.txt",
               "section": "Metin",
               "crop": "bugday",
@@ -2018,22 +2030,13 @@
               "preview": "Kışlık buğday kardeşlenme evresinde düşük sıcaklıklara görece dayanıklıdır ve hafif donları tolere edebilir. Ancak sapa kalkma ve özellikle "
             },
             {
-              "rank": 2,
+              "rank": 3,
               "source": "bugday_rehber.md",
               "section": "Ekim ve çıkış",
               "crop": "bugday",
               "score": 0.5513,
               "matched": true,
               "preview": "Ekim ve çıkış Tohum yatağı nemli olmalıdır; toprak nemi %22-32 aralığında `[doğrulanmalı]` tutulur. Ekimle birlikte taban gübresi (DAP veya "
-            },
-            {
-              "rank": 3,
-              "source": "fertigasyon_ve_besin_yonetimi.md",
-              "section": "Damla Sulama ile Fertigasyon İlkeleri",
-              "crop": "genel",
-              "score": 0.5469,
-              "matched": false,
-              "preview": "Fertigasyon, suda çözünebilir bitki besin maddelerinin damla sulama sistemi aracılığıyla doğrudan aktif kök bölgesine verilmesidir. Geleneks"
             }
           ]
         },
@@ -2071,21 +2074,21 @@
             },
             {
               "rank": 2,
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Kök ve Kökboğazı Çürüklüğü",
+              "crop": "bugday",
+              "score": 0.5027,
+              "matched": false,
+              "preview": "Kök ve Kökboğazı Çürüklüğü - **Belirti:** Kök ve kökboğazında sararma/kahverengileşme, sapta lekeler ve çiçeklenmede beyaz başaklar oluşur. "
+            },
+            {
+              "rank": 3,
               "source": "fertigasyon_ve_besin_yonetimi.md",
               "section": "Bölünmüş Azot Uygulaması ve Evre Planlaması",
               "crop": "genel",
               "score": 0.4993,
               "matched": false,
               "preview": "Bölünmüş Azot Uygulaması ve Evre Planlaması Azot toprakta hareketli bir besindir ve tek seferde yüksek dozda uygulandığında yıkanma, amonyak"
-            },
-            {
-              "rank": 3,
-              "source": "fertigasyon_ve_besin_yonetimi.md",
-              "section": "Yoğun Yağış Öngörüsünde Gübreleme Ertelemesi",
-              "crop": "genel",
-              "score": 0.4802,
-              "matched": false,
-              "preview": "Önümüzdeki 24 saat içinde yüksek miktarda yağış (örneğin 15-20 mm üzeri şiddetli yağış `[doğrulanmalı]`) bekleniyorsa gübre uygulaması mutla"
             }
           ]
         },
@@ -2311,21 +2314,21 @@
             },
             {
               "rank": 2,
-              "source": "bugday_iklim_stresi_sorun_giderme.txt",
-              "section": "Metin",
+              "source": "tagem_2022_bugday_sorunlar.md",
+              "section": "Aşırı Yağış ve Besin Noksanlıkları (Fizyolojik)",
               "crop": "bugday",
-              "score": 0.5914,
+              "score": 0.5985,
               "matched": false,
-              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
+              "preview": "Aşırı Yağış ve Besin Noksanlıkları (Fizyolojik) - **Belirti:** Su basmasıyla havasız kalan köklerde çürüme ve yatma; azot noksanlığında yaşl"
             },
             {
               "rank": 3,
               "source": "bugday_iklim_stresi_sorun_giderme.txt",
               "section": "Metin",
               "crop": "bugday",
-              "score": 0.5862,
+              "score": 0.5914,
               "matched": false,
-              "preview": "Metin Buğdayda başaklanma ve çiçeklenme döneminde hava sıcaklığının 30 °C üzerine çıkması polen kısırlığına, döllenme kaybına ve dane dolum "
+              "preview": "Kurak geçen sezonlarda ve kısıtlı su kaynaklarında buğdayda sulama önceliği başaklanma, çiçeklenme ve erken dane dolumu dönemine verilmelidi"
             }
           ]
         },
